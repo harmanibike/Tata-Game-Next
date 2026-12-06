@@ -108,7 +108,7 @@ func _process(delta: float) -> void:
 	if game_over:
 		return
 	match_seconds += delta
-	joystick_smoothed = joystick_smoothed.lerp(joystick_vector, 1.0 - exp(-delta * 15.0))
+	joystick_smoothed = joystick_smoothed.lerp(joystick_vector, 1.0 - exp(-delta * 22.0))
 	if joystick_knob != null:
 		joystick_knob.position = joystick_center - joystick_knob.size * 0.5 + joystick_smoothed * 38.0
 	wave_timer -= delta
@@ -358,10 +358,16 @@ func _build_ui() -> void:
 	layer.add_child(player_hp_bar)
 
 	joystick_area = Control.new()
+	joystick_area.name = "FixedMovementJoystick"
 	joystick_area.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	joystick_area.position = Vector2(24, -190)
-	joystick_area.size = Vector2(166, 166)
+	# Explicit offsets pin the joystick to the screen, independent of camera movement.
+	joystick_area.offset_left = 24.0
+	joystick_area.offset_top = -190.0
+	joystick_area.offset_right = 190.0
+	joystick_area.offset_bottom = -24.0
+	joystick_area.custom_minimum_size = Vector2(166.0, 166.0)
 	joystick_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	joystick_area.z_index = 20
 	layer.add_child(joystick_area)
 	var pad := Panel.new()
 	pad.position = Vector2(8, 8)
@@ -463,11 +469,11 @@ func _input(event: InputEvent) -> void:
 		_pan_camera((event as InputEventMouseMotion).relative)
 
 func _is_joystick_screen_zone(screen_position: Vector2) -> bool:
-	# Reserve a fixed bottom-left touch zone for movement. It is deliberately
-	# independent of camera transforms, so a drag here can never pan the camera.
-	var viewport_size := get_viewport().get_visible_rect().size
-	var safe_zone := Rect2(Vector2(0.0, viewport_size.y - 230.0), Vector2(220.0, 230.0))
-	return safe_zone.has_point(screen_position) or (joystick_area != null and joystick_area.get_global_rect().has_point(screen_position))
+	# Only touches beginning on/near the visible pad claim the joystick.
+	# The claimed finger remains the joystick finger even when dragged outside it.
+	if joystick_area == null:
+		return false
+	return joystick_area.get_global_rect().grow(22.0).has_point(screen_position)
 
 func _is_action_control_at(screen_position: Vector2) -> bool:
 	for control in [attack_button, skill_button, ultimate_button]:
@@ -536,16 +542,20 @@ func _update_pinch_zoom() -> void:
 	battlefield_camera.fov = clampf(pinch_start_fov * pinch_start_distance / current_distance, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
 
 func _update_joystick(screen_position: Vector2) -> void:
+	if joystick_area == null:
+		return
 	var center := joystick_area.get_global_rect().get_center()
-	var offset := (screen_position - center) / 58.0
-	if offset.length() > 1.0:
-		offset = offset.normalized()
-	# Soft inner dead zone prevents accidental drift; remaining range stays gradual.
-	var strength := offset.length()
-	if strength < 0.10:
+	var displacement := screen_position - center
+	var radius := 58.0
+	if displacement.length() > radius:
+		displacement = displacement.normalized() * radius
+	var normalized_offset := displacement / radius
+	# Small dead zone prevents drift; linear response makes movement predictable.
+	var strength := normalized_offset.length()
+	if strength < 0.12:
 		joystick_vector = Vector2.ZERO
 	else:
-		joystick_vector = offset.normalized() * ((strength - 0.10) / 0.90)
+		joystick_vector = normalized_offset.normalized() * clampf((strength - 0.12) / 0.88, 0.0, 1.0)
 
 func _on_attack_pressed() -> void:
 	attack_requested = true
