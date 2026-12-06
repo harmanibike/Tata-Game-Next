@@ -21,6 +21,12 @@ var attack_requested := false
 var skill_requested := false
 var ultimate_requested := false
 var ultimate_button: Button
+var recall_button: Button
+var recall_requested := false
+const RECALL_CHANNEL_TIME := 3.5
+const RECALL_COOLDOWN := 45.0
+const BASE_HEAL_RADIUS := 4.8
+const BASE_HEAL_PER_SECOND := 18.0
 var match_seconds := 0.0
 var wave_timer := 4.0
 var hud: Label
@@ -488,6 +494,15 @@ func _build_ui() -> void:
 	skill_button.pressed.connect(_on_skill_pressed)
 	ultimate_button = _make_action_button(layer, "ULTI", Vector2(-340, -112), Color(0.55, 0.24, 0.78))
 	ultimate_button.pressed.connect(_on_ultimate_pressed)
+	recall_button = Button.new()
+	recall_button.name = "RecallButton"
+	recall_button.text = "RECALL"
+	recall_button.position = Vector2(246, 94)
+	recall_button.size = Vector2(104, 54)
+	recall_button.add_theme_font_size_override("font_size", 15)
+	recall_button.modulate = Color(0.22, 0.62, 0.92)
+	recall_button.pressed.connect(_on_recall_pressed)
+	layer.add_child(recall_button)
 
 func _make_action_button(parent: Node, caption: String, offset: Vector2, tint: Color) -> Button:
 	var button := Button.new()
@@ -554,7 +569,7 @@ func _begin_floating_joystick(screen_position: Vector2) -> void:
 		joystick_knob.position = joystick_center - joystick_knob.size * 0.5
 
 func _is_action_control_at(screen_position: Vector2) -> bool:
-	for control in [attack_button, skill_button, ultimate_button]:
+	for control in [attack_button, skill_button, ultimate_button, recall_button]:
 		if control != null and control.get_global_rect().has_point(screen_position):
 			return true
 	return false
@@ -633,6 +648,9 @@ func _on_skill_pressed() -> void:
 
 func _on_ultimate_pressed() -> void:
 	ultimate_requested = true
+
+func _on_recall_pressed() -> void:
+	recall_requested = true
 
 
 func _spawn_teams() -> void:
@@ -777,6 +795,7 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 		"node": body, "team": team, "player": is_player, "index": index,
 		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
 		"respawn": 0.0, "spawn": spawn,
+		"recall_time": 0.0, "recall_cooldown": 0.0,
 		"left_arm": left_arm, "right_arm": right_arm,
 		"left_leg": left_leg, "right_leg": right_leg,
 		"hp_fill": hp_fill, "hp_bar_width": 1.25,
@@ -797,6 +816,7 @@ func _update_heroes(delta: float) -> void:
 		hero["cooldown"] = maxf(0.0, float(hero["cooldown"]) - delta)
 		hero["skill_cd"] = maxf(0.0, float(hero["skill_cd"]) - delta)
 		hero["ultimate_cd"] = maxf(0.0, float(hero["ultimate_cd"]) - delta)
+		hero["recall_cooldown"] = maxf(0.0, float(hero.get("recall_cooldown", 0.0)) - delta)
 		if float(hero["hp"]) <= 0.0:
 			hero["respawn"] = float(hero["respawn"]) - delta
 			if float(hero["respawn"]) <= 0.0:
@@ -805,13 +825,33 @@ func _update_heroes(delta: float) -> void:
 			continue
 		var body: Node3D = hero["node"]
 		var previous_position := body.position
+		var home := Vector3(-15.0, 0.9, 15.0) if int(hero["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)
+		if body.global_position.distance_to(home) <= BASE_HEAL_RADIUS:
+			hero["hp"] = minf(HERO_MAX_HP, float(hero["hp"]) + BASE_HEAL_PER_SECOND * delta)
 		if bool(hero["player"]):
+			if recall_requested and float(hero["recall_cooldown"]) <= 0.0 and float(hero["recall_time"]) <= 0.0:
+				hero["recall_time"] = RECALL_CHANNEL_TIME
+				recall_requested = false
 			var move := joystick_smoothed
 			if move.length() < 0.05:
 				move = Vector2(
 					Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
 					Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
 				)
+			if float(hero["recall_time"]) > 0.0:
+				if move.length() > 0.12 or attack_requested or skill_requested or ultimate_requested:
+					hero["recall_time"] = 0.0
+				else:
+					hero["recall_time"] = maxf(0.0, float(hero["recall_time"]) - delta)
+					if float(hero["recall_time"]) <= 0.0:
+						body.global_position = hero["spawn"]
+						hero["hp"] = HERO_MAX_HP
+						hero["recall_cooldown"] = RECALL_COOLDOWN
+						if recall_button != null:
+							recall_button.text = "RECALL"
+					continue
+				if float(hero["recall_time"]) > 0.0:
+					continue
 			# Make joystick directions camera-relative so up/right on the screen
 			# always move up/right on the displayed diamond battlefield.
 			var camera_right := battlefield_camera.global_transform.basis.x
@@ -839,6 +879,7 @@ func _update_heroes(delta: float) -> void:
 	attack_requested = false
 	skill_requested = false
 	ultimate_requested = false
+	recall_requested = false
 
 
 func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
@@ -1056,6 +1097,8 @@ func _update_unit_health_bars() -> void:
 
 func _apply_damage(target: Dictionary, amount: float) -> void:
 	var data: Dictionary = target["data"]
+	if target["kind"] == "hero" and float(data.get("recall_time", 0.0)) > 0.0:
+		data["recall_time"] = 0.0
 	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
 	if float(data["hp"]) <= 0.0:
 		if target["kind"] == "hero":
@@ -1361,6 +1404,17 @@ func _update_ui() -> void:
 				red_alive += 1
 	var player := heroes[0]
 	player_hp_bar.value = float(player["hp"])
+	if recall_button != null:
+		var recall_left := float(player.get("recall_cooldown", 0.0))
+		if recall_left > 0.0:
+			recall_button.text = "CD %ds" % int(ceil(recall_left))
+			recall_button.disabled = true
+		elif float(player.get("recall_time", 0.0)) > 0.0:
+			recall_button.text = "KEMBALI %.1fs" % float(player["recall_time"])
+			recall_button.disabled = true
+		else:
+			recall_button.text = "RECALL"
+			recall_button.disabled = false
 	hud.text = "TATA MOBA 5v5   |   BIRU %d/5   MERAH %d/5   |   %02d:%02d" % [blue_alive, red_alive, int(match_seconds) / 60, int(match_seconds) % 60]
 	if not game_over:
 		var blue_core_hp := 0.0
