@@ -41,7 +41,9 @@ var camera_pan_touch := -1
 var camera_pan_last := Vector2.ZERO
 var camera_pan_offset := Vector3.ZERO
 var camera_pan_mouse := false
-const CAMERA_FOLLOW_OFFSET := Vector3(22.0, 39.0, 22.0)
+const CAMERA_FOLLOW_OFFSET := Vector3(25.0, 44.0, 25.0)
+const CAMERA_INTRO_DURATION := 2.8
+var camera_intro_elapsed := 0.0
 const CAMERA_PAN_SPEED := 0.035
 const CAMERA_PAN_LIMIT := 13.0
 const MIN_CAMERA_FOV := 38.0
@@ -406,10 +408,11 @@ func _build_camera() -> void:
 	battlefield_root.add_child(light)
 	battlefield_camera = Camera3D.new()
 	battlefield_camera.name = "BattlefieldCamera"
-	# View from the diagonal so the square map reads as a diamond and the
-	# blue/red nexus corners project to the left/right sides of the screen.
+	# Start with a balanced overview of the complete arena. The intro framing
+	# prevents the blue spawn at the map edge from pushing the battlefield aside.
 	battlefield_camera.position = CAMERA_FOLLOW_OFFSET
-	battlefield_camera.fov = 55.0
+	battlefield_camera.fov = 52.0
+	battlefield_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	add_child(battlefield_camera)
 	battlefield_camera.look_at(Vector3.ZERO,Vector3.UP)
 	battlefield_camera.make_current()
@@ -585,17 +588,21 @@ func _update_camera_follow(delta: float) -> void:
 	for hero in heroes:
 		if bool(hero.get("player", false)):
 			var player_node := hero["node"] as Node3D
-			var focus := player_node.global_position + camera_pan_offset
+			# Keep the full map centered for the opening view, then ease into
+			# player-follow mode instead of snapping toward the blue base corner.
+			camera_intro_elapsed = minf(camera_intro_elapsed + delta, CAMERA_INTRO_DURATION)
+			var intro_blend := camera_intro_elapsed / CAMERA_INTRO_DURATION
+			intro_blend = intro_blend * intro_blend * (3.0 - 2.0 * intro_blend)
+			var focus := Vector3.ZERO.lerp(player_node.global_position, intro_blend) + camera_pan_offset
 			var desired_position := focus + CAMERA_FOLLOW_OFFSET
 			# Only the camera moves. The battlefield stays fixed while the view
 			# smoothly follows the controlled hero and the user's pan target.
-			var follow_weight := 1.0 - exp(-delta * 5.0)
+			var follow_weight := 1.0 - exp(-delta * 4.0)
 			battlefield_camera.global_position = battlefield_camera.global_position.lerp(desired_position, follow_weight)
-			var desired_transform := battlefield_camera.global_transform
-			desired_transform = desired_transform.looking_at(focus, Vector3.UP)
+			var desired_transform := battlefield_camera.global_transform.looking_at(focus, Vector3.UP)
 			var current_rotation := battlefield_camera.global_transform.basis.get_rotation_quaternion()
 			var target_rotation := desired_transform.basis.get_rotation_quaternion()
-			battlefield_camera.global_transform = Transform3D(Basis(current_rotation.slerp(target_rotation, 1.0 - exp(-delta * 6.0))), battlefield_camera.global_position)
+			battlefield_camera.global_transform = Transform3D(Basis(current_rotation.slerp(target_rotation, 1.0 - exp(-delta * 5.0))), battlefield_camera.global_position)
 			return
 
 func _start_pinch_zoom() -> void:
