@@ -6,6 +6,7 @@ const HEROES_PER_TEAM := 5
 const HERO_MAX_HP := 160.0
 const MINION_MAX_HP := 42.0
 
+var battlefield_root: Node3D
 var heroes: Array[Dictionary] = []
 var minions: Array[Dictionary] = []
 var turrets: Array[Dictionary] = []
@@ -25,6 +26,10 @@ var skill_button: Button
 var game_over := false
 
 func _ready() -> void:
+	battlefield_root = Node3D.new()
+	battlefield_root.name = "DiagonalBattlefield"
+	battlefield_root.rotation_degrees.y = 35.0
+	add_child(battlefield_root)
 	_build_arena()
 	_build_bases()
 	_build_turrets()
@@ -70,10 +75,10 @@ func _build_camera() -> void:
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55, -25, 0)
 	light.light_energy = 1.15
-	add_child(light)
+	battlefield_root.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 28, 28)
-	camera.rotation_degrees = Vector3(-48, 0, 0)
+	camera.position = Vector3(0, 32, 30)
+	camera.rotation_degrees = Vector3(-52, 0, 0)
 	camera.current = true
 	camera.fov = 58
 	add_child(camera)
@@ -235,7 +240,7 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	shape.height = 1.75
 	collider.shape = shape
 	body.add_child(collider)
-	add_child(body)
+	battlefield_root.add_child(body)
 	heroes.append({
 		"node": body, "team": team, "player": is_player, "index": index,
 		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0,
@@ -358,7 +363,7 @@ func _spawn_wave() -> void:
 			mesh.mesh = box
 			mesh.material_override = _material(Color(0.22, 0.62, 1.0) if team == BLUE else Color(1.0, 0.42, 0.28))
 			body.add_child(mesh)
-			add_child(body)
+			battlefield_root.add_child(body)
 			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "direction": direction, "cooldown": 0.0})
 
 func _update_minions(delta: float) -> void:
@@ -436,7 +441,7 @@ func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color) -> 
 	item.mesh = mesh
 	item.position = pos
 	item.material_override = _material(tint)
-	add_child(item)
+	battlefield_root.add_child(item)
 
 func _add_cylinder(label: String, pos: Vector3, radius: float, height: float, tint: Color) -> Node3D:
 	var item := MeshInstance3D.new()
@@ -448,7 +453,7 @@ func _add_cylinder(label: String, pos: Vector3, radius: float, height: float, ti
 	item.mesh = mesh
 	item.position = pos
 	item.material_override = _material(tint)
-	add_child(item)
+	battlefield_root.add_child(item)
 	return item
 
 func _material(tint: Color) -> StandardMaterial3D:
