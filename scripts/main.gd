@@ -71,7 +71,10 @@ func _initialize_game() -> void:
 	await _set_boot_stage("Menyiapkan arena...")
 	battlefield_root = Node3D.new()
 	battlefield_root.name = "DiagonalBattlefield"
-	battlefield_root.rotation_degrees.y = 45.0
+	# Keep arena coordinates in their authored world orientation. The 45-degree
+	# diamond presentation is produced by the camera azimuth, not by rotating
+	# the root (which previously collapsed the two base corners onto one axis).
+	battlefield_root.rotation_degrees.y = 0.0
 	add_child(battlefield_root)
 	await _set_boot_stage("Menyiapkan kamera...")
 	_build_camera()
@@ -318,7 +321,9 @@ func _build_camera() -> void:
 	battlefield_root.add_child(light)
 	battlefield_camera = Camera3D.new()
 	battlefield_camera.name = "BattlefieldCamera"
-	battlefield_camera.position = Vector3(0,39,31)
+	# View from the diagonal so the square map reads as a diamond and the
+	# blue/red nexus corners project to the left/right sides of the screen.
+	battlefield_camera.position = Vector3(22,39,22)
 	battlefield_camera.fov = 55.0
 	add_child(battlefield_camera)
 	battlefield_camera.look_at(Vector3.ZERO,Vector3.UP)
