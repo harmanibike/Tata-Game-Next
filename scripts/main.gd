@@ -1012,6 +1012,9 @@ func _restart_match() -> void:
 	get_tree().reload_current_scene()
 
 func _update_ui() -> void:
+	# Initialization yields between stages; avoid reading the player before teams spawn.
+	if heroes.is_empty() or player_hp_bar == null or hud == null or status_label == null:
+		return
 	var blue_alive := 0
 	var red_alive := 0
 	for hero in heroes:
