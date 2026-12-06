@@ -166,6 +166,17 @@ func _build_arena() -> void:
 	]
 	for i in range(tree_positions.size()):
 		_add_jungle_tree(tree_positions[i], 0.85 + float(i % 3) * 0.16)
+	# Varied boulders, pebble groups and undergrowth break up the flat grass.
+	var rock_positions: Array[Vector3] = [
+		Vector3(-14,0,9), Vector3(-10,0,-10), Vector3(-4,0,-13),
+		Vector3(10,0,-9), Vector3(14,0,-7), Vector3(12,0,10),
+		Vector3(5,0,14), Vector3(-9,0,13), Vector3(-3,0,8),
+		Vector3(8,0,3), Vector3(-15,0,-2), Vector3(15,0,2)
+	]
+	for i in range(rock_positions.size()):
+		_add_rock(rock_positions[i], 0.55 + float(i % 3) * 0.22, Color(0.31,0.34,0.31) if i % 2 == 0 else Color(0.39,0.36,0.29))
+	for bush_pos in [Vector3(-12,0,5), Vector3(-6,0,-12), Vector3(6,0,-12), Vector3(12,0,-4), Vector3(12,0,6), Vector3(5,0,12), Vector3(-5,0,12), Vector3(-12,0,-5)]:
+		_add_bush(bush_pos, 0.9)
 	# Stone outcrops and rune markers make the lanes and river crossings readable.
 	for marker in [Vector3(-6,0.18,-6), Vector3(0,0.18,0), Vector3(6,0.18,6)]:
 		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
@@ -180,43 +191,109 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 		var a := points[i]
 		var b := points[i + 1]
 		var delta := b - a
+		var midpoint := (a + b) * 0.5
+		var angle := atan2(delta.x, delta.z)
+		var is_lane := label.contains("Lane")
 		var segment := MeshInstance3D.new()
 		segment.name = label
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(width, 0.12, delta.length() + 0.35)
+		mesh.size = Vector3(width, 0.16, delta.length() + 0.55)
 		segment.mesh = mesh
-		segment.position = (a + b) * 0.5
-		segment.rotation.y = atan2(delta.x, delta.z)
+		segment.position = midpoint + Vector3(0, -0.015, 0)
+		segment.rotation.y = angle
 		segment.material_override = _material(tint)
 		battlefield_root.add_child(segment)
-		var center_line := MeshInstance3D.new()
-		var line_mesh := BoxMesh.new()
-		line_mesh.size = Vector3(0.12, 0.035, delta.length() - 0.25)
-		center_line.mesh = line_mesh
-		center_line.position = (a + b) * 0.5 + Vector3(0, 0.075, 0)
-		center_line.rotation.y = atan2(delta.x, delta.z)
-		center_line.material_override = _material(Color(0.72, 0.65, 0.48))
-		battlefield_root.add_child(center_line)
+		if is_lane:
+			# Raised stone shoulders and inset paving make each lane read as a road.
+			for side in [-1.0, 1.0]:
+				var shoulder := MeshInstance3D.new()
+				var shoulder_mesh := BoxMesh.new()
+				shoulder_mesh.size = Vector3(0.24, 0.20, delta.length() + 0.35)
+				shoulder.mesh = shoulder_mesh
+				shoulder.position = midpoint + Vector3(0, 0.055, 0)
+				shoulder.position += Vector3(cos(angle) * side * (width * 0.5), 0, -sin(angle) * side * (width * 0.5))
+				shoulder.rotation.y = angle
+				shoulder.material_override = _material(Color(0.31, 0.32, 0.29))
+				battlefield_root.add_child(shoulder)
+			# Short paving joints add scale and texture without heavy geometry.
+			var paving_count := maxi(2, int(delta.length() / 2.1))
+			for paver_index in range(1, paving_count):
+				var t := float(paver_index) / float(paving_count)
+				var joint := MeshInstance3D.new()
+				var joint_mesh := BoxMesh.new()
+				joint_mesh.size = Vector3(width - 0.42, 0.018, 0.055)
+				joint.mesh = joint_mesh
+				joint.position = a.lerp(b, t) + Vector3(0, 0.078, 0)
+				joint.rotation.y = angle
+				joint.material_override = _material(Color(0.34, 0.33, 0.29))
+				battlefield_root.add_child(joint)
+		else:
+			# River banks frame the water channel with natural dark earth and stone.
+			for side in [-1.0, 1.0]:
+				var bank := MeshInstance3D.new()
+				var bank_mesh := BoxMesh.new()
+				bank_mesh.size = Vector3(0.42, 0.22, delta.length() + 0.45)
+				bank.mesh = bank_mesh
+				bank.position = midpoint + Vector3(cos(angle) * side * (width * 0.5 + 0.16), 0.02, -sin(angle) * side * (width * 0.5 + 0.16))
+				bank.rotation.y = angle
+				bank.material_override = _material(Color(0.24, 0.29, 0.22))
+				battlefield_root.add_child(bank)
 
 
 func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.20 * scale_factor
+	trunk_mesh.top_radius = 0.15 * scale_factor
 	trunk_mesh.bottom_radius = 0.34 * scale_factor
-	trunk_mesh.height = 1.45 * scale_factor
+	trunk_mesh.height = 1.65 * scale_factor
 	trunk.mesh = trunk_mesh
-	trunk.position = pos + Vector3(0, 0.72 * scale_factor, 0)
-	trunk.material_override = _material(Color(0.25, 0.17, 0.10))
+	trunk.position = pos + Vector3(0, 0.82 * scale_factor, 0)
+	trunk.material_override = _material(Color(0.24, 0.15, 0.085))
 	battlefield_root.add_child(trunk)
-	var crown := MeshInstance3D.new()
-	var crown_mesh := SphereMesh.new()
-	crown_mesh.radius = 1.05 * scale_factor
-	crown_mesh.height = 1.65 * scale_factor
-	crown.mesh = crown_mesh
-	crown.position = pos + Vector3(0, 1.72 * scale_factor, 0)
-	crown.material_override = _material(Color(0.10, 0.29, 0.13) if int(pos.x + pos.z) % 2 == 0 else Color(0.14, 0.36, 0.17))
-	battlefield_root.add_child(crown)
+	var roots := MeshInstance3D.new()
+	var root_mesh := SphereMesh.new()
+	root_mesh.radius = 0.48 * scale_factor
+	root_mesh.height = 0.34 * scale_factor
+	roots.mesh = root_mesh
+	roots.position = pos + Vector3(0, 0.18 * scale_factor, 0)
+	roots.material_override = _material(Color(0.30, 0.20, 0.11))
+	battlefield_root.add_child(roots)
+	var leaf_colors := [Color(0.075, 0.24, 0.105), Color(0.10, 0.32, 0.13), Color(0.16, 0.39, 0.17)]
+	for crown_index in range(3):
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = (0.78 + float(crown_index % 2) * 0.16) * scale_factor
+		crown_mesh.height = 1.28 * scale_factor
+		crown.mesh = crown_mesh
+		var spread := Vector3(float(crown_index - 1) * 0.48, 1.55 + float(crown_index % 2) * 0.38, float((crown_index % 2) * 2 - 1) * 0.22) * scale_factor
+		crown.position = pos + spread
+		crown.material_override = _material(leaf_colors[crown_index])
+		battlefield_root.add_child(crown)
+	# Small ground cover at the tree foot.
+	_add_bush(pos + Vector3(0.85 * scale_factor, 0.12, 0.45 * scale_factor), 0.58 * scale_factor)
+
+func _add_bush(pos: Vector3, scale_factor: float) -> void:
+	for i in range(3):
+		var leaf := MeshInstance3D.new()
+		var leaf_mesh := SphereMesh.new()
+		leaf_mesh.radius = 0.42 * scale_factor
+		leaf_mesh.height = 0.55 * scale_factor
+		leaf.mesh = leaf_mesh
+		leaf.position = pos + Vector3((float(i) - 1.0) * 0.34 * scale_factor, 0.18 * scale_factor, 0.0)
+		leaf.material_override = _material(Color(0.07, 0.25 + float(i) * 0.025, 0.10))
+		battlefield_root.add_child(leaf)
+
+func _add_rock(pos: Vector3, scale_factor: float, tint: Color) -> void:
+	var rock := MeshInstance3D.new()
+	var rock_mesh := SphereMesh.new()
+	rock_mesh.radius = 0.72 * scale_factor
+	rock_mesh.height = 1.05 * scale_factor
+	rock.mesh = rock_mesh
+	rock.position = pos + Vector3(0, 0.38 * scale_factor, 0)
+	rock.scale = Vector3(1.25, 0.82, 0.92)
+	rock.rotation.y = float(int(absf(pos.x * 13.0 + pos.z * 7.0)) % 9) * 0.31
+	rock.material_override = _material(tint)
+	battlefield_root.add_child(rock)
 
 func _add_base_gate(pos: Vector3, tint: Color) -> void:
 	var left_pillar := _add_cylinder("Base gate pillar", pos + Vector3(-2.15, 0.85, 0), 0.48, 1.7, tint)
@@ -1011,13 +1088,54 @@ func _spawn_wave() -> void:
 			var spawn := _lane_point(lane_id, progress)
 			var body := Node3D.new()
 			body.position = spawn
-			var mesh := MeshInstance3D.new()
-			var box := BoxMesh.new()
-			box.size = Vector3(0.65, 0.8, 0.65)
-			mesh.mesh = box
-			mesh.material_override = _material(Color(0.22, 0.62, 1.0) if team == BLUE else Color(1.0, 0.42, 0.28))
-			body.add_child(mesh)
-			var hp_fill := _create_unit_hp_bar(body, 0.78, 0.72)
+			var team_color := Color(0.20, 0.58, 0.98) if team == BLUE else Color(0.95, 0.30, 0.22)
+			var armor_color := Color(0.10, 0.25, 0.42) if team == BLUE else Color(0.40, 0.12, 0.10)
+			var legs := MeshInstance3D.new()
+			var leg_mesh := BoxMesh.new()
+			leg_mesh.size = Vector3(0.18, 0.30, 0.20)
+			legs.mesh = leg_mesh
+			legs.position = Vector3(0, 0.15, 0)
+			legs.material_override = _material(armor_color)
+			body.add_child(legs)
+			var torso := MeshInstance3D.new()
+			var torso_mesh := BoxMesh.new()
+			torso_mesh.size = Vector3(0.62, 0.48, 0.42)
+			torso.mesh = torso_mesh
+			torso.position.y = 0.48
+			torso.material_override = _material(team_color)
+			body.add_child(torso)
+			var chest_plate := MeshInstance3D.new()
+			var chest_mesh := BoxMesh.new()
+			chest_mesh.size = Vector3(0.48, 0.28, 0.46)
+			chest_plate.mesh = chest_mesh
+			chest_plate.position = Vector3(0, 0.49, -0.035)
+			chest_plate.material_override = _material(armor_color.lightened(0.28))
+			body.add_child(chest_plate)
+			var head := MeshInstance3D.new()
+			var head_mesh := SphereMesh.new()
+			head_mesh.radius = 0.22
+			head_mesh.height = 0.42
+			head.mesh = head_mesh
+			head.position = Vector3(0, 0.88, 0)
+			head.material_override = _material(Color(0.78, 0.65, 0.48))
+			body.add_child(head)
+			var helmet := MeshInstance3D.new()
+			var helmet_mesh := SphereMesh.new()
+			helmet_mesh.radius = 0.25
+			helmet_mesh.height = 0.24
+			helmet.mesh = helmet_mesh
+			helmet.position = Vector3(0, 1.02, 0)
+			helmet.material_override = _material(armor_color.lightened(0.25))
+			body.add_child(helmet)
+			var weapon := MeshInstance3D.new()
+			var weapon_mesh := BoxMesh.new()
+			weapon_mesh.size = Vector3(0.10, 0.62, 0.12)
+			weapon.mesh = weapon_mesh
+			weapon.position = Vector3(0.40, 0.54, -0.02)
+			weapon.rotation.z = -0.32
+			weapon.material_override = _material(Color(0.72, 0.76, 0.78))
+			body.add_child(weapon)
+			var hp_fill := _create_unit_hp_bar(body, 1.22, 0.82)
 			battlefield_root.add_child(body)
 			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "hp_fill": hp_fill, "hp_bar_width": 0.72, "direction": direction, "lane_id": lane_id, "progress": progress, "cooldown": 0.0})
 
@@ -1073,10 +1191,67 @@ func _lane_push_target(own_team: int, lane_id: int) -> Dictionary:
 	return {}
 
 func _add_turret(pos: Vector3, team: int, lane_id: int) -> void:
-	var body := _add_cylinder("Turret", pos + Vector3(0, 1.1, 0), 0.72, 2.2, Color(0.28, 0.58, 1.0) if team == BLUE else Color(1.0, 0.32, 0.22))
+	var tint := Color(0.22, 0.56, 0.96) if team == BLUE else Color(0.94, 0.28, 0.20)
+	var dark_tint := Color(0.12, 0.25, 0.38) if team == BLUE else Color(0.38, 0.15, 0.12)
+	var body := Node3D.new()
+	body.name = "Turret_%s_Lane_%d" % ["Blue" if team == BLUE else "Red", lane_id]
+	body.position = pos
+	battlefield_root.add_child(body)
+	var base := MeshInstance3D.new()
+	var base_mesh := CylinderMesh.new()
+	base_mesh.top_radius = 1.0
+	base_mesh.bottom_radius = 1.22
+	base_mesh.height = 0.42
+	base.mesh = base_mesh
+	base.position.y = 0.22
+	base.material_override = _material(Color(0.34, 0.36, 0.35))
+	body.add_child(base)
+	var pedestal := MeshInstance3D.new()
+	var pedestal_mesh := CylinderMesh.new()
+	pedestal_mesh.top_radius = 0.72
+	pedestal_mesh.bottom_radius = 0.92
+	pedestal_mesh.height = 0.78
+	pedestal.mesh = pedestal_mesh
+	pedestal.position.y = 0.78
+	pedestal.material_override = _material(dark_tint)
+	body.add_child(pedestal)
+	var tower := MeshInstance3D.new()
+	var tower_mesh := CylinderMesh.new()
+	tower_mesh.top_radius = 0.56
+	tower_mesh.bottom_radius = 0.72
+	tower_mesh.height = 1.25
+	tower.mesh = tower_mesh
+	tower.position.y = 1.62
+	tower.material_override = _material(tint)
+	body.add_child(tower)
+	for side in [-1.0, 1.0]:
+		var armor := MeshInstance3D.new()
+		var armor_mesh := BoxMesh.new()
+		armor_mesh.size = Vector3(0.22, 0.82, 0.92)
+		armor.mesh = armor_mesh
+		armor.position = Vector3(side * 0.52, 1.62, 0)
+		armor.material_override = _material(Color(0.62, 0.68, 0.72) if team == BLUE else Color(0.68, 0.48, 0.40))
+		body.add_child(armor)
+	var crown := MeshInstance3D.new()
+	var crown_mesh := CylinderMesh.new()
+	crown_mesh.top_radius = 0.20
+	crown_mesh.bottom_radius = 0.62
+	crown_mesh.height = 0.38
+	crown.mesh = crown_mesh
+	crown.position.y = 2.42
+	crown.material_override = _material(tint.lightened(0.18))
+	body.add_child(crown)
+	var crystal := MeshInstance3D.new()
+	var crystal_mesh := SphereMesh.new()
+	crystal_mesh.radius = 0.34
+	crystal_mesh.height = 0.70
+	crystal.mesh = crystal_mesh
+	crystal.position.y = 2.83
+	crystal.material_override = _material(tint.lightened(0.48))
+	body.add_child(crystal)
 	var turret_data := {"node": body, "team": team, "lane_id": lane_id, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret"}
-	turret_data["hp_fill"] = _create_unit_hp_bar(body, 1.45, 1.35)
-	turret_data["hp_bar_width"] = 1.35
+	turret_data["hp_fill"] = _create_unit_hp_bar(body, 3.25, 1.55)
+	turret_data["hp_bar_width"] = 1.55
 	turrets.append(turret_data)
 	structures.append(turret_data)
 
