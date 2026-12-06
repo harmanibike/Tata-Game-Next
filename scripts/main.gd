@@ -4,6 +4,7 @@ const BLUE := 0
 const RED := 1
 const HEROES_PER_TEAM := 5
 const HERO_MAX_HP := 160.0
+const HERO_RESPAWN_TIME := 30.0
 const MINION_MAX_HP := 42.0
 
 var battlefield_root: Node3D
@@ -822,6 +823,7 @@ func _update_heroes(delta: float) -> void:
 			if float(hero["respawn"]) <= 0.0:
 				hero["hp"] = HERO_MAX_HP
 				(hero["node"] as Node3D).position = hero["spawn"]
+				(hero["node"] as Node3D).visible = true
 			continue
 		var body: Node3D = hero["node"]
 		var previous_position := body.position
@@ -1102,7 +1104,8 @@ func _apply_damage(target: Dictionary, amount: float) -> void:
 	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
 	if float(data["hp"]) <= 0.0:
 		if target["kind"] == "hero":
-			data["respawn"] = 6.0
+			data["respawn"] = HERO_RESPAWN_TIME
+			(data["node"] as Node3D).visible = false
 		elif target["kind"] == "structure" or target["kind"] == "neutral":
 			(data["node"] as Node3D).visible = false
 			if data.has("hp_fill"):
@@ -1404,6 +1407,10 @@ func _update_ui() -> void:
 				red_alive += 1
 	var player := heroes[0]
 	player_hp_bar.value = float(player["hp"])
+	if float(player["hp"]) <= 0.0:
+		status_label.text = "HERO TUMBANG • BANGKIT DALAM %02d DETIK" % int(ceil(float(player["respawn"])))
+	else:
+		status_label.text = "Markas BIRU / MERAH • Recall dan pemulihan HP aktif"
 	if recall_button != null:
 		var recall_left := float(player.get("recall_cooldown", 0.0))
 		if recall_left > 0.0:
@@ -1416,7 +1423,7 @@ func _update_ui() -> void:
 			recall_button.text = "RECALL"
 			recall_button.disabled = false
 	hud.text = "TATA MOBA 5v5   |   BIRU %d/5   MERAH %d/5   |   %02d:%02d" % [blue_alive, red_alive, int(match_seconds) / 60, int(match_seconds) % 60]
-	if not game_over:
+	if not game_over and float(player["hp"]) > 0.0:
 		var blue_core_hp := 0.0
 		var red_core_hp := 0.0
 		for structure in structures:
