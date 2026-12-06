@@ -167,17 +167,69 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	var body := CharacterBody3D.new()
 	body.name = ("Blue" if team == BLUE else "Red") + "_Hero_" + str(index + 1)
 	body.position = spawn
-	var capsule := CapsuleMesh.new()
-	capsule.radius = 0.48
-	capsule.height = 1.55
-	var visual := MeshInstance3D.new()
-	visual.mesh = capsule
-	visual.material_override = _material(Color(0.10, 0.42, 1.0) if team == BLUE else Color(0.95, 0.16, 0.12))
+
+	var team_color := Color(0.10, 0.42, 1.0) if team == BLUE else Color(0.95, 0.16, 0.12)
+	var armor_color := Color(0.055, 0.09, 0.15)
+	var skin_color := Color(0.78, 0.57, 0.40)
+	var visual := Node3D.new()
+	visual.name = "HumanoidVisual"
 	body.add_child(visual)
+
+	# Stylized low-poly humanoid: head, torso, shoulders, arms, legs and boots.
+	var torso := CapsuleMesh.new()
+	torso.radius = 0.31
+	torso.height = 0.82
+	_add_hero_part(visual, torso, Vector3(0, 0.12, 0), team_color)
+
+	var chest := BoxMesh.new()
+	chest.size = Vector3(0.43, 0.28, 0.13)
+	_add_hero_part(visual, chest, Vector3(0, 0.22, -0.285), armor_color)
+
+	var head := SphereMesh.new()
+	head.radius = 0.235
+	head.height = 0.47
+	_add_hero_part(visual, head, Vector3(0, 0.76, 0), skin_color)
+
+	var helmet := SphereMesh.new()
+	helmet.radius = 0.25
+	helmet.height = 0.24
+	_add_hero_part(visual, helmet, Vector3(0, 0.91, 0), team_color)
+
+	var arm_mesh := CapsuleMesh.new()
+	arm_mesh.radius = 0.115
+	arm_mesh.height = 0.66
+	_add_hero_part(visual, arm_mesh, Vector3(-0.40, 0.10, 0), team_color, Vector3(0, 0, 18))
+	_add_hero_part(visual, arm_mesh, Vector3(0.40, 0.10, 0), team_color, Vector3(0, 0, -18))
+
+	var leg_mesh := CapsuleMesh.new()
+	leg_mesh.radius = 0.145
+	leg_mesh.height = 0.72
+	_add_hero_part(visual, leg_mesh, Vector3(-0.18, -0.48, 0), armor_color)
+	_add_hero_part(visual, leg_mesh, Vector3(0.18, -0.48, 0), armor_color)
+
+	var boot_mesh := BoxMesh.new()
+	boot_mesh.size = Vector3(0.27, 0.16, 0.38)
+	_add_hero_part(visual, boot_mesh, Vector3(-0.18, -0.78, -0.07), armor_color)
+	_add_hero_part(visual, boot_mesh, Vector3(0.18, -0.78, -0.07), armor_color)
+
+	var shoulder_mesh := SphereMesh.new()
+	shoulder_mesh.radius = 0.18
+	shoulder_mesh.height = 0.30
+	_add_hero_part(visual, shoulder_mesh, Vector3(-0.40, 0.40, 0), team_color)
+	_add_hero_part(visual, shoulder_mesh, Vector3(0.40, 0.40, 0), team_color)
+
+	# A simple blade makes the hero silhouette easier to read from the MOBA camera.
+	var blade := BoxMesh.new()
+	blade.size = Vector3(0.075, 0.62, 0.09)
+	_add_hero_part(visual, blade, Vector3(0.57, 0.10, -0.02), Color(0.72, 0.82, 0.92), Vector3(0, 0, -22))
+	var hilt := BoxMesh.new()
+	hilt.size = Vector3(0.28, 0.075, 0.12)
+	_add_hero_part(visual, hilt, Vector3(0.56, -0.18, -0.02), Color(0.78, 0.58, 0.22), Vector3(0, 0, -22))
+
 	var collider := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
-	shape.radius = 0.48
-	shape.height = 1.55
+	shape.radius = 0.42
+	shape.height = 1.75
 	collider.shape = shape
 	body.add_child(collider)
 	add_child(body)
@@ -186,6 +238,14 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0,
 		"respawn": 0.0, "spawn": spawn
 	})
+
+func _add_hero_part(parent: Node3D, mesh: Mesh, pos: Vector3, tint: Color, rotation_deg: Vector3 = Vector3.ZERO) -> void:
+	var part := MeshInstance3D.new()
+	part.mesh = mesh
+	part.position = pos
+	part.rotation_degrees = rotation_deg
+	part.material_override = _material(tint)
+	parent.add_child(part)
 
 func _update_heroes(delta: float) -> void:
 	for hero in heroes:
