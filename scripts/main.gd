@@ -1,178 +1,380 @@
 extends Node3D
 
-const TEAM_BLUE := 0
-const TEAM_RED := 1
-const HERO_COUNT := 5
+const BLUE := 0
+const RED := 1
+const HEROES_PER_TEAM := 5
+const HERO_MAX_HP := 160.0
+const MINION_MAX_HP := 42.0
 
 var heroes: Array[Dictionary] = []
-var arena_size := Vector2(34.0, 22.0)
+var minions: Array[Dictionary] = []
+var turrets: Array[Dictionary] = []
+var joystick_vector := Vector2.ZERO
+var joystick_touch := -1
+var attack_requested := false
+var skill_requested := false
+var match_seconds := 0.0
+var wave_timer := 4.0
 var hud: Label
-var match_time := 0.0
+var status_label: Label
+var player_hp_bar: ProgressBar
+var joystick_area: Control
+var attack_button: Button
+var skill_button: Button
+var game_over := false
 
 func _ready() -> void:
-	_build_world()
-	_build_hud()
+	_build_arena()
+	_build_bases()
+	_build_turrets()
+	_build_camera()
+	_build_ui()
 	_spawn_teams()
-	_update_hud()
+	_spawn_wave()
 
-func _build_world() -> void:
-	var ground := MeshInstance3D.new()
-	var plane := PlaneMesh.new()
-	plane.size = arena_size
-	ground.mesh = plane
-	ground.position.y = -0.15
-	ground.material_override = _mat(Color(0.12, 0.28, 0.18))
-	add_child(ground)
+func _process(delta: float) -> void:
+	if game_over:
+		return
+	match_seconds += delta
+	wave_timer -= delta
+	if wave_timer <= 0.0:
+		_spawn_wave()
+		wave_timer = 18.0
+	_update_heroes(delta)
+	_update_minions(delta)
+	_update_turrets(delta)
+	_check_match_end()
+	_update_ui()
 
-	var lane := MeshInstance3D.new()
-	var lane_mesh := BoxMesh.new()
-	lane_mesh.size = Vector3(5.0, 0.08, 22.0)
-	lane.mesh = lane_mesh
-	lane.position.y = -0.08
-	lane.material_override = _mat(Color(0.42, 0.39, 0.31))
-	add_child(lane)
+func _build_arena() -> void:
+	_add_box("Grass", Vector3(0, -0.25, 0), Vector3(36, 0.5, 24), Color(0.12, 0.30, 0.17))
+	_add_box("Main lane", Vector3(0, 0.015, 0), Vector3(36, 0.08, 5.2), Color(0.43, 0.39, 0.30))
+	for z in [-8.0, 8.0]:
+		_add_box("Jungle path", Vector3(0, 0.0, z), Vector3(28, 0.06, 2.0), Color(0.20, 0.34, 0.20))
+	for x in [-5.0, 5.0]:
+		for z in [-9.0, 9.0]:
+			_add_box("Bush", Vector3(x, 0.35, z), Vector3(2.4, 0.7, 2.4), Color(0.06, 0.22, 0.10))
 
-	_add_base(Vector3(-14, 0.0, 0.0), TEAM_BLUE)
-	_add_base(Vector3(14, 0.0, 0.0), TEAM_RED)
-	_add_turret(Vector3(-8, 0.0, 0.0), TEAM_BLUE)
-	_add_turret(Vector3(8, 0.0, 0.0), TEAM_RED)
+func _build_bases() -> void:
+	_add_cylinder("Blue Nexus", Vector3(-16, 0.8, 0), 1.6, 1.6, Color(0.10, 0.43, 1.0))
+	_add_cylinder("Red Nexus", Vector3(16, 0.8, 0), 1.6, 1.6, Color(1.0, 0.18, 0.12))
 
+func _build_turrets() -> void:
+	_add_turret(Vector3(-9, 0, 0), BLUE)
+	_add_turret(Vector3(9, 0, 0), RED)
+
+func _build_camera() -> void:
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55, -25, 0)
-	light.light_energy = 1.25
+	light.light_energy = 1.15
 	add_child(light)
-
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 23, 25)
-	camera.rotation_degrees = Vector3(-42, 0, 0)
+	camera.position = Vector3(0, 28, 28)
+	camera.rotation_degrees = Vector3(-48, 0, 0)
 	camera.current = true
-	camera.fov = 55
+	camera.fov = 58
 	add_child(camera)
 
-func _spawn_teams() -> void:
-	for i in range(HERO_COUNT):
-		var z := float(i - 2) * 2.2
-		_spawn_hero(TEAM_BLUE, Vector3(-10.0, 0.7, z), i == 0, i)
-		_spawn_hero(TEAM_RED, Vector3(10.0, 0.7, z), false, i)
-
-func _spawn_hero(team: int, pos: Vector3, is_player: bool, index: int) -> void:
-	var body := CharacterBody3D.new()
-	body.name = ("Blue" if team == TEAM_BLUE else "Red") + "_Hero_" + str(index + 1)
-	body.position = pos
-	var mesh := MeshInstance3D.new()
-	var sphere := CapsuleMesh.new()
-	sphere.radius = 0.48
-	sphere.height = 1.4
-	mesh.mesh = sphere
-	mesh.material_override = _mat(Color(0.12, 0.48, 1.0) if team == TEAM_BLUE else Color(0.9, 0.16, 0.14))
-	body.add_child(mesh)
-	var collider := CollisionShape3D.new()
-	var shape := CapsuleShape3D.new()
-	shape.radius = 0.48
-	shape.height = 1.4
-	collider.shape = shape
-	body.add_child(collider)
-	add_child(body)
-	heroes.append({"node": body, "team": team, "player": is_player, "hp": 100.0, "attack_cd": 0.0, "index": index})
-
-func _add_base(pos: Vector3, team: int) -> void:
-	var base := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 1.5
-	mesh.bottom_radius = 1.8
-	mesh.height = 1.1
-	base.mesh = mesh
-	base.position = pos + Vector3(0, 0.55, 0)
-	base.material_override = _mat(Color(0.08, 0.35, 0.95) if team == TEAM_BLUE else Color(0.75, 0.08, 0.08))
-	add_child(base)
-
-func _add_turret(pos: Vector3, team: int) -> void:
-	var turret := MeshInstance3D.new()
-	var mesh := CylinderMesh.new()
-	mesh.top_radius = 0.55
-	mesh.bottom_radius = 0.8
-	mesh.height = 2.2
-	turret.mesh = mesh
-	turret.position = pos + Vector3(0, 1.1, 0)
-	turret.material_override = _mat(Color(0.25, 0.55, 1.0) if team == TEAM_BLUE else Color(1.0, 0.3, 0.22))
-	add_child(turret)
-
-func _build_hud() -> void:
+func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	hud = Label.new()
-	hud.position = Vector2(18, 16)
-	hud.add_theme_font_size_override("font_size", 24)
+	hud.position = Vector2(18, 12)
+	hud.add_theme_font_size_override("font_size", 22)
 	hud.add_theme_color_override("font_color", Color.WHITE)
 	layer.add_child(hud)
+	status_label = Label.new()
+	status_label.position = Vector2(18, 62)
+	status_label.add_theme_font_size_override("font_size", 16)
+	status_label.add_theme_color_override("font_color", Color(0.9, 0.95, 1.0))
+	layer.add_child(status_label)
+	player_hp_bar = ProgressBar.new()
+	player_hp_bar.position = Vector2(18, 94)
+	player_hp_bar.size = Vector2(210, 18)
+	player_hp_bar.max_value = HERO_MAX_HP
+	player_hp_bar.show_percentage = false
+	layer.add_child(player_hp_bar)
 
-func _process(delta: float) -> void:
-	match_time += delta
+	joystick_area = Control.new()
+	joystick_area.position = Vector2(24, 0)
+	joystick_area.anchor_top = 1.0
+	joystick_area.anchor_bottom = 1.0
+	joystick_area.offset_top = -190
+	joystick_area.offset_bottom = -24
+	joystick_area.size = Vector2(166, 166)
+	joystick_area.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(joystick_area)
+	var pad := ColorRect.new()
+	pad.position = Vector2(8, 8)
+	pad.size = Vector2(150, 150)
+	pad.color = Color(0.08, 0.12, 0.16, 0.45)
+	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	joystick_area.add_child(pad)
+
+	attack_button = _make_action_button(layer, "SERANG", Vector2(-120, -112), Color(0.72, 0.18, 0.12))
+	attack_button.pressed.connect(_on_attack_pressed)
+	skill_button = _make_action_button(layer, "SKILL", Vector2(-230, -74), Color(0.16, 0.38, 0.82))
+	skill_button.pressed.connect(_on_skill_pressed)
+
+func _make_action_button(parent: Node, caption: String, offset: Vector2, tint: Color) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.size = Vector2(92, 76)
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = 1.0
+	button.anchor_bottom = 1.0
+	button.position = offset
+	button.add_theme_font_size_override("font_size", 16)
+	button.modulate = tint
+	parent.add_child(button)
+	return button
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		var touch := event as InputEventScreenTouch
+		if joystick_area.get_global_rect().has_point(touch.position):
+			if touch.pressed:
+				joystick_touch = touch.index
+				_update_joystick(touch.position)
+			elif touch.index == joystick_touch:
+				joystick_touch = -1
+				joystick_vector = Vector2.ZERO
+	elif event is InputEventScreenDrag:
+		var drag := event as InputEventScreenDrag
+		if drag.index == joystick_touch:
+			_update_joystick(drag.position)
+
+func _update_joystick(screen_position: Vector2) -> void:
+	var center := joystick_area.get_global_rect().get_center()
+	joystick_vector = (screen_position - center) / 64.0
+	if joystick_vector.length() > 1.0:
+		joystick_vector = joystick_vector.normalized()
+
+func _on_attack_pressed() -> void:
+	attack_requested = true
+
+func _on_skill_pressed() -> void:
+	skill_requested = true
+
+func _spawn_teams() -> void:
+	for i in range(HEROES_PER_TEAM):
+		var z := float(i - 2) * 2.0
+		_spawn_hero(BLUE, Vector3(-11.0, 0.9, z), i == 0, i)
+		_spawn_hero(RED, Vector3(11.0, 0.9, z), false, i)
+
+func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void:
+	var body := CharacterBody3D.new()
+	body.name = ("Blue" if team == BLUE else "Red") + "_Hero_" + str(index + 1)
+	body.position = spawn
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.48
+	capsule.height = 1.55
+	var visual := MeshInstance3D.new()
+	visual.mesh = capsule
+	visual.material_override = _material(Color(0.10, 0.42, 1.0) if team == BLUE else Color(0.95, 0.16, 0.12))
+	body.add_child(visual)
+	var collider := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.48
+	shape.height = 1.55
+	collider.shape = shape
+	body.add_child(collider)
+	add_child(body)
+	heroes.append({
+		"node": body, "team": team, "player": is_player, "index": index,
+		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0,
+		"respawn": 0.0, "spawn": spawn
+	})
+
+func _update_heroes(delta: float) -> void:
 	for hero in heroes:
-		if hero["player"]:
-			_player_move(hero, delta)
-		else:
-			_ai_move(hero, delta)
-	_update_hud()
-
-func _player_move(hero: Dictionary, delta: float) -> void:
-	var input := Vector2(
-		Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
-		Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
-	)
-	if input.length() > 1.0:
-		input = input.normalized()
-	var body: CharacterBody3D = hero["node"]
-	body.position += Vector3(input.x, 0, input.y) * 5.5 * delta
-	body.position.x = clampf(body.position.x, -15.5, 15.5)
-	body.position.z = clampf(body.position.z, -9.5, 9.5)
-
-func _ai_move(hero: Dictionary, delta: float) -> void:
-	var body: CharacterBody3D = hero["node"]
-	var target_x := 10.0 if hero["team"] == TEAM_BLUE else -10.0
-	var enemy := _nearest_enemy(hero)
-	if enemy != null:
-		var enemy_body: Node3D = enemy["node"]
-		var distance := body.position.distance_to(enemy_body.position)
-		if distance > 1.8:
-			var direction := (enemy_body.position - body.position).normalized()
-			body.position += direction * 2.1 * delta
-		else:
-			hero["attack_cd"] = maxf(0.0, float(hero["attack_cd"]) - delta)
-			if hero["attack_cd"] <= 0.0:
-				enemy["hp"] = maxf(0.0, float(enemy["hp"]) - 8.0)
-				hero["attack_cd"] = 1.2
-	else:
-		body.position.x = move_toward(body.position.x, target_x, 1.5 * delta)
-
-func _nearest_enemy(hero: Dictionary) -> Variant:
-	var best: Dictionary = {}
-	var best_distance := 9999.0
-	var body: Node3D = hero["node"]
-	for other in heroes:
-		if other["team"] == hero["team"] or float(other["hp"]) <= 0.0:
+		hero["cooldown"] = maxf(0.0, float(hero["cooldown"]) - delta)
+		hero["skill_cd"] = maxf(0.0, float(hero["skill_cd"]) - delta)
+		if float(hero["hp"]) <= 0.0:
+			hero["respawn"] = float(hero["respawn"]) - delta
+			if float(hero["respawn"]) <= 0.0:
+				hero["hp"] = HERO_MAX_HP
+				(hero["node"] as Node3D).position = hero["spawn"]
 			continue
-		var distance := body.position.distance_to((other["node"] as Node3D).position)
-		if distance < best_distance:
-			best_distance = distance
-			best = other
-	return best if not best.is_empty() else null
+		var body: Node3D = hero["node"]
+		if bool(hero["player"]):
+			var move := joystick_vector
+			if move.length() < 0.05:
+				move = Vector2(
+					Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
+					Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
+				)
+			body.position += Vector3(move.x, 0, move.y) * 6.0 * delta
+			if attack_requested:
+				_deal_attack(hero, 1.0)
+			if skill_requested and float(hero["skill_cd"]) <= 0.0:
+				_deal_attack(hero, 2.2)
+				hero["skill_cd"] = 7.0
+		else:
+			_ai_hero(hero, delta)
+		body.position.x = clampf(body.position.x, -16.8, 16.8)
+		body.position.z = clampf(body.position.z, -10.5, 10.5)
+	attack_requested = false
+	skill_requested = false
 
-func _update_hud() -> void:
-	if hud == null:
+func _ai_hero(hero: Dictionary, delta: float) -> void:
+	var body: Node3D = hero["node"]
+	var target := _nearest_target(body.position, int(hero["team"]), true)
+	if target.is_empty():
 		return
+	var target_node: Node3D = target["node"]
+	var distance := body.position.distance_to(target_node.position)
+	if distance > 2.1:
+		var direction := target_node.position - body.position
+		direction.y = 0.0
+		body.position += direction.normalized() * 2.6 * delta
+	elif float(hero["cooldown"]) <= 0.0:
+		_apply_damage(target, 10.0)
+		hero["cooldown"] = 1.15
+
+func _deal_attack(hero: Dictionary, multiplier: float) -> void:
+	if float(hero["cooldown"]) > 0.0 and multiplier < 2.0:
+		return
+	var body: Node3D = hero["node"]
+	var target := _nearest_target(body.position, int(hero["team"]), true)
+	if target.is_empty():
+		return
+	var target_node: Node3D = target["node"]
+	if body.position.distance_to(target_node.position) > (5.0 if multiplier > 1.5 else 3.2):
+		return
+	_apply_damage(target, 18.0 * multiplier)
+	hero["cooldown"] = 0.65
+
+func _nearest_target(origin: Vector3, own_team: int, include_minions: bool) -> Dictionary:
+	var nearest: Dictionary = {}
+	var nearest_distance := 9999.0
+	for hero in heroes:
+		if int(hero["team"]) == own_team or float(hero["hp"]) <= 0.0:
+			continue
+		var d := origin.distance_to((hero["node"] as Node3D).position)
+		if d < nearest_distance:
+			nearest_distance = d
+			nearest = {"kind": "hero", "node": hero["node"], "data": hero}
+	if include_minions:
+		for minion in minions:
+			if int(minion["team"]) == own_team or float(minion["hp"]) <= 0.0:
+				continue
+			var d := origin.distance_to((minion["node"] as Node3D).position)
+			if d < nearest_distance:
+				nearest_distance = d
+				nearest = {"kind": "minion", "node": minion["node"], "data": minion}
+	return nearest
+
+func _apply_damage(target: Dictionary, amount: float) -> void:
+	var data: Dictionary = target["data"]
+	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
+	if float(data["hp"]) <= 0.0 and target["kind"] == "hero":
+		data["respawn"] = 6.0
+
+func _spawn_wave() -> void:
+	for team in [BLUE, RED]:
+		for i in range(3):
+			var direction := 1.0 if team == BLUE else -1.0
+			var spawn := Vector3(-14.0 if team == BLUE else 14.0, 0.45, float(i - 1) * 0.8)
+			var body := Node3D.new()
+			body.position = spawn
+			var mesh := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(0.65, 0.8, 0.65)
+			mesh.mesh = box
+			mesh.material_override = _material(Color(0.22, 0.62, 1.0) if team == BLUE else Color(1.0, 0.42, 0.28))
+			body.add_child(mesh)
+			add_child(body)
+			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "direction": direction, "cooldown": 0.0})
+
+func _update_minions(delta: float) -> void:
+	for minion in minions:
+		if float(minion["hp"]) <= 0.0:
+			(minion["node"] as Node3D).queue_free()
+			continue
+		minion["cooldown"] = maxf(0.0, float(minion["cooldown"]) - delta)
+		var body: Node3D = minion["node"]
+		var target := _nearest_target(body.position, int(minion["team"]), true)
+		if not target.is_empty() and body.position.distance_to((target["node"] as Node3D).position) < 1.8:
+			if float(minion["cooldown"]) <= 0.0:
+				_apply_damage(target, 4.0)
+				minion["cooldown"] = 1.5
+		else:
+			body.position.x += float(minion["direction"]) * 1.25 * delta
+	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
+
+func _add_turret(pos: Vector3, team: int) -> void:
+	var body := _add_cylinder("Turret", pos + Vector3(0, 1.1, 0), 0.72, 2.2, Color(0.28, 0.58, 1.0) if team == BLUE else Color(1.0, 0.32, 0.22))
+	turrets.append({"node": body, "team": team, "hp": 420.0, "cooldown": 0.0})
+
+func _update_turrets(delta: float) -> void:
+	for turret in turrets:
+		turret["cooldown"] = maxf(0.0, float(turret["cooldown"]) - delta)
+		if float(turret["hp"]) <= 0.0:
+			(turret["node"] as Node3D).visible = false
+			continue
+		if float(turret["cooldown"]) > 0.0:
+			continue
+		var body: Node3D = turret["node"]
+		var target := _nearest_target(body.position, int(turret["team"]), true)
+		if not target.is_empty() and body.position.distance_to((target["node"] as Node3D).position) < 7.0:
+			_apply_damage(target, 16.0)
+			turret["cooldown"] = 1.4
+
+func _check_match_end() -> void:
+	var blue_count := 0
+	var red_count := 0
+	for hero in heroes:
+		if float(hero["hp"]) > 0.0:
+			if int(hero["team"]) == BLUE:
+				blue_count += 1
+			else:
+				red_count += 1
+	if blue_count == 0 or red_count == 0:
+		game_over = true
+		status_label.text = "TIM BIRU KALAH" if blue_count == 0 else "TIM BIRU MENANG"
+
+func _update_ui() -> void:
 	var blue_alive := 0
 	var red_alive := 0
 	for hero in heroes:
 		if float(hero["hp"]) > 0.0:
-			if hero["team"] == TEAM_BLUE:
+			if int(hero["team"]) == BLUE:
 				blue_alive += 1
 			else:
 				red_alive += 1
-	hud.text = "TATA MOBA 5v5   |   BIRU %d/5   MERAH %d/5\nGerak: tombol panah / WASD   |   Tahap: prototipe arena 3D" % [blue_alive, red_alive]
+	var player := heroes[0]
+	player_hp_bar.value = float(player["hp"])
+	hud.text = "TATA MOBA 5v5   |   BIRU %d/5   MERAH %d/5   |   %02d:%02d" % [blue_alive, red_alive, int(match_seconds) / 60, int(match_seconds) % 60]
+	if not game_over:
+		status_label.text = "Joystick kiri: gerak  |  SERANG: basic attack  |  SKILL: serangan kuat"
 
-func _mat(color: Color) -> StandardMaterial3D:
+func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color) -> void:
+	var item := MeshInstance3D.new()
+	item.name = label
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	item.mesh = mesh
+	item.position = pos
+	item.material_override = _material(tint)
+	add_child(item)
+
+func _add_cylinder(label: String, pos: Vector3, radius: float, height: float, tint: Color) -> Node3D:
+	var item := MeshInstance3D.new()
+	item.name = label
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = radius * 0.82
+	mesh.bottom_radius = radius
+	mesh.height = height
+	item.mesh = mesh
+	item.position = pos
+	item.material_override = _material(tint)
+	add_child(item)
+	return item
+
+func _material(tint: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.9
+	material.albedo_color = tint
+	material.roughness = 0.88
 	return material
