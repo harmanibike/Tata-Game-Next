@@ -69,44 +69,98 @@ func _process(delta: float) -> void:
 	_update_ui()
 
 func _build_arena() -> void:
-	_add_box("Grass", Vector3(0, -0.25, 0), Vector3(40, 0.5, 40), Color(0.12, 0.30, 0.17))
-	# Three parallel lanes run from the left base to the right base, like a classic MOBA layout.
-	for lane in [
-		{"name": "Top Lane - EXP", "x": -11.0, "width": 5.4},
-		{"name": "Middle Lane", "x": 0.0, "width": 7.0},
-		{"name": "Bottom Lane - Gold", "x": 11.0, "width": 5.4}
-	]:
-		var lane_x: float = lane["x"]
-		var lane_width: float = lane["width"]
-		_add_box(str(lane["name"]), Vector3(lane_x, 0.015, 0), Vector3(lane_width, 0.08, 40), Color(0.48, 0.43, 0.34))
-		_add_box(str(lane["name"]) + " center stones", Vector3(lane_x, 0.062, 0), Vector3(0.16, 0.025, 38), Color(0.68, 0.59, 0.40))
-	# A shallow central river crosses all three lanes, with a stone bridge on each route.
-	_add_box("Central river bed", Vector3(0, -0.035, 0), Vector3(38, 0.045, 2.8), Color(0.10, 0.20, 0.23))
-	_add_box("Central river water", Vector3(0, 0.005, 0), Vector3(37.5, 0.035, 2.45), Color(0.08, 0.42, 0.58))
-	for bridge_x in [-11.0, 0.0, 11.0]:
-		var bridge_width := 5.8 if bridge_x != 0.0 else 7.4
-		_add_box("Stone bridge", Vector3(bridge_x, 0.105, 0), Vector3(bridge_width, 0.18, 3.35), Color(0.58, 0.55, 0.48))
-		_add_box("Bridge center seam", Vector3(bridge_x, 0.202, 0), Vector3(0.12, 0.025, 3.1), Color(0.78, 0.72, 0.58))
-	# Jungle corridors and brush separate the three lanes.
-	for x in [-5.5, 5.5]:
-		_add_box("Jungle corridor", Vector3(x, 0.0, 0), Vector3(3.2, 0.06, 32), Color(0.16, 0.29, 0.15))
-	for z in [-14.0, -5.0, 5.0, 14.0]:
-		for x in [-7.0, 7.0]:
-			_add_box("Jungle brush", Vector3(x, 0.35, z), Vector3(2.6, 0.8, 3.2), Color(0.06, 0.22, 0.10))
+	# Diamond-shaped battlefield: three separate routes connect the two diagonal bases.
+	_add_box("Main grass field", Vector3(0, -0.28, 0), Vector3(40, 0.55, 40), Color(0.16, 0.34, 0.19))
+	_add_box("Outer stone border", Vector3(0, 0.015, 0), Vector3(39.2, 0.12, 39.2), Color(0.27, 0.31, 0.25))
+	_add_box("Inner grass field", Vector3(0, 0.09, 0), Vector3(38.5, 0.08, 38.5), Color(0.18, 0.38, 0.21))
+	var top_lane: Array[Vector3] = [
+		Vector3(0, 0.16, -17), Vector3(-8, 0.16, -15),
+		Vector3(-14, 0.16, -9), Vector3(-16, 0.16, 0),
+		Vector3(-14, 0.16, 9), Vector3(-8, 0.16, 15), Vector3(0, 0.16, 17)
+	]
+	var mid_lane: Array[Vector3] = [Vector3(0, 0.16, -17), Vector3(0, 0.16, 17)]
+	var bottom_lane: Array[Vector3] = [
+		Vector3(0, 0.16, -17), Vector3(8, 0.16, -15),
+		Vector3(14, 0.16, -9), Vector3(16, 0.16, 0),
+		Vector3(14, 0.16, 9), Vector3(8, 0.16, 15), Vector3(0, 0.16, 17)
+	]
+	_add_lane_path("EXP Lane", top_lane, 4.6, Color(0.48, 0.43, 0.34))
+	_add_lane_path("Mid Lane", mid_lane, 5.8, Color(0.54, 0.49, 0.39))
+	_add_lane_path("Gold Lane", bottom_lane, 4.6, Color(0.48, 0.43, 0.34))
+	# River cuts across the map; each lane gets a traversable stone bridge.
+	_add_box("River bed", Vector3(0, 0.105, 0), Vector3(36, 0.07, 3.0), Color(0.07, 0.19, 0.23))
+	_add_box("River water", Vector3(0, 0.15, 0), Vector3(35.5, 0.035, 2.55), Color(0.06, 0.39, 0.58))
+	for bridge_x in [-16.0, 0.0, 16.0]:
+		var bridge_width := 5.2 if bridge_x != 0.0 else 6.4
+		_add_box("River bridge", Vector3(bridge_x, 0.245, 0), Vector3(bridge_width, 0.20, 3.45), Color(0.62, 0.58, 0.49))
+		_add_box("Bridge marking", Vector3(bridge_x, 0.355, 0), Vector3(0.13, 0.025, 3.2), Color(0.82, 0.75, 0.60))
+	# Dense jungle pockets, rocks and brush fill the spaces between routes.
+	for side in [-1.0, 1.0]:
+		for z in [-11.0, -5.0, 5.0, 11.0]:
+			var x := side * (7.0 + absf(z) * 0.28)
+			_add_box("Jungle floor", Vector3(x, 0.14, z), Vector3(4.0, 0.10, 4.2), Color(0.10, 0.25, 0.13))
+			_add_box("Jungle bush", Vector3(x + side * 1.2, 0.62, z + 0.5), Vector3(2.3, 1.0, 2.0), Color(0.055, 0.20, 0.09))
+		for z in [-15.0, -8.0, 0.0, 8.0, 15.0]:
+			_add_cylinder("Ancient jungle rock", Vector3(side * 18.0, 0.42, z), 0.72, 0.85, Color(0.31, 0.35, 0.29))
+	# Team-colored base platforms at opposite diamond corners.
+	_add_cylinder("Blue base platform", Vector3(0, 0.18, -17), 3.1, 0.32, Color(0.12, 0.27, 0.48))
+	_add_cylinder("Red base platform", Vector3(0, 0.18, 17), 3.1, 0.32, Color(0.48, 0.19, 0.15))
+
+func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
+	for i in range(points.size() - 1):
+		var a := points[i]
+		var b := points[i + 1]
+		var delta := b - a
+		var segment := MeshInstance3D.new()
+		segment.name = label
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(width, 0.12, delta.length() + 0.35)
+		segment.mesh = mesh
+		segment.position = (a + b) * 0.5
+		segment.rotation.y = atan2(delta.x, delta.z)
+		segment.material_override = _material(tint)
+		battlefield_root.add_child(segment)
+		var center_line := MeshInstance3D.new()
+		var line_mesh := BoxMesh.new()
+		line_mesh.size = Vector3(0.12, 0.035, delta.length() - 0.25)
+		center_line.mesh = line_mesh
+		center_line.position = (a + b) * 0.5 + Vector3(0, 0.075, 0)
+		center_line.rotation.y = atan2(delta.x, delta.z)
+		center_line.material_override = _material(Color(0.72, 0.65, 0.48))
+		battlefield_root.add_child(center_line)
+
+func _lane_points(lane_id: int) -> Array[Vector3]:
+	if lane_id == 0:
+		return [Vector3(0, 0.45, -17), Vector3(-8, 0.45, -15), Vector3(-14, 0.45, -9), Vector3(-16, 0.45, 0), Vector3(-14, 0.45, 9), Vector3(-8, 0.45, 15), Vector3(0, 0.45, 17)]
+	if lane_id == 2:
+		return [Vector3(0, 0.45, -17), Vector3(8, 0.45, -15), Vector3(14, 0.45, -9), Vector3(16, 0.45, 0), Vector3(14, 0.45, 9), Vector3(8, 0.45, 15), Vector3(0, 0.45, 17)]
+	return [Vector3(0, 0.45, -17), Vector3(0, 0.45, 17)]
+
+func _lane_point(lane_id: int, progress: float) -> Vector3:
+	var points := _lane_points(lane_id)
+	var lengths: Array[float] = []
+	var total := 0.0
+	for i in range(points.size() - 1):
+		var length := points[i].distance_to(points[i + 1])
+		lengths.append(length)
+		total += length
+	var remaining := clampf(progress, 0.0, 1.0) * total
+	for i in range(lengths.size()):
+		if remaining <= lengths[i]:
+			return points[i].lerp(points[i + 1], remaining / maxf(lengths[i], 0.001))
+		remaining -= lengths[i]
+	return points[points.size() - 1]
 
 func _build_jungle_camps() -> void:
-	# Four neutral camps placed in the jungle between the three lanes.
+	# Neutral camps occupy mirrored jungle pockets on both halves of the map.
 	var camp_positions := [
-		Vector3(-5.5, 0.0, -7.0),
-		Vector3(5.5, 0.0, 7.0),
-		Vector3(-5.5, 0.0, 7.0),
-		Vector3(5.5, 0.0, -7.0)
+		Vector3(-8.0, 0.0, -8.0), Vector3(8.0, 0.0, -8.0),
+		Vector3(-8.0, 0.0, 8.0), Vector3(8.0, 0.0, 8.0)
 	]
 	for i in range(camp_positions.size()):
 		var pos: Vector3 = camp_positions[i]
-		_add_cylinder("Jungle camp stone ring", pos + Vector3(0, 0.12, 0), 1.65, 0.24, Color(0.25, 0.31, 0.22))
-		_add_cylinder("Jungle camp rune", pos + Vector3(0, 0.26, 0), 1.05, 0.035, Color(0.48, 0.65, 0.30))
-		# Low-poly neutral jungle guardian.
+		_add_cylinder("Jungle camp stone ring", pos + Vector3(0, 0.12, 0), 1.55, 0.24, Color(0.25, 0.31, 0.22))
+		_add_cylinder("Jungle camp rune", pos + Vector3(0, 0.26, 0), 0.95, 0.035, Color(0.48, 0.65, 0.30))
 		var monster := Node3D.new()
 		monster.name = "Neutral Jungle Guardian " + str(i + 1)
 		monster.position = pos + Vector3(0, 0.72, 0)
@@ -143,9 +197,10 @@ func _build_bases() -> void:
 	structures.append(red_data)
 
 func _build_turrets() -> void:
-	for lane_x in [-11.0, 0.0, 11.0]:
-		_add_turret(Vector3(lane_x, 0, -10), BLUE)
-		_add_turret(Vector3(lane_x, 0, 10), RED)
+	# Two defensive lines per route, placed along the actual curved lane geometry.
+	for lane_id in range(3):
+		_add_turret(_lane_point(lane_id, 0.30), BLUE)
+		_add_turret(_lane_point(lane_id, 0.70), RED)
 
 func _build_camera() -> void:
 	var light := DirectionalLight3D.new()
@@ -603,7 +658,7 @@ func _spawn_wave() -> void:
 	for team in [BLUE, RED]:
 		for lane_x in [-11.0, 0.0, 11.0]:
 			var direction := 1.0 if team == BLUE else -1.0
-			var spawn := Vector3(lane_x, 0.45, -18.0 if team == BLUE else 18.0)
+			var lane_id := [-11.0, 0.0, 11.0].find(lane_x)\n\t\t\tvar progress := 0.025 if team == BLUE else 0.975\n\t\t\tvar spawn := _lane_point(lane_id, progress)
 			var body := Node3D.new()
 			body.position = spawn
 			var mesh := MeshInstance3D.new()
@@ -614,7 +669,7 @@ func _spawn_wave() -> void:
 			body.add_child(mesh)
 			var hp_fill := _create_unit_hp_bar(body, 0.78, 0.72)
 			battlefield_root.add_child(body)
-			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "hp_fill": hp_fill, "hp_bar_width": 0.72, "direction": direction, "cooldown": 0.0})
+			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "hp_fill": hp_fill, "hp_bar_width": 0.72, "direction": direction, "lane_id": lane_id, "progress": progress, "cooldown": 0.0})
 
 func _update_minions(delta: float) -> void:
 	for minion in minions:
@@ -633,7 +688,7 @@ func _update_minions(delta: float) -> void:
 				_apply_damage(target, 7.0 if target["kind"] == "hero" else 5.0)
 				minion["cooldown"] = 1.25
 		else:
-			body.position.z += float(minion["direction"]) * 1.25 * delta
+			minion["progress"] = clampf(float(minion["progress"]) + float(minion["direction"]) * (1.25 / 42.0) * delta, 0.0, 1.0)\n\t\t\tbody.position = _lane_point(int(minion["lane_id"]), float(minion["progress"]))
 	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
 
 func _add_turret(pos: Vector3, team: int) -> void:
