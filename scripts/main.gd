@@ -9,6 +9,7 @@ const MINION_MAX_HP := 42.0
 var battlefield_root: Node3D
 var heroes: Array[Dictionary] = []
 var minions: Array[Dictionary] = []
+var neutral_monsters: Array[Dictionary] = []
 var turrets: Array[Dictionary] = []
 var structures: Array[Dictionary] = []
 var joystick_vector := Vector2.ZERO
@@ -31,6 +32,7 @@ func _ready() -> void:
 	battlefield_root.rotation_degrees.y = 35.0
 	add_child(battlefield_root)
 	_build_arena()
+	_build_jungle_camps()
 	_build_bases()
 	_build_turrets()
 	_build_camera()
@@ -70,6 +72,41 @@ func _build_arena() -> void:
 	for x in [-14.0, -5.0, 5.0, 14.0]:
 		for z in [-7.0, 7.0]:
 			_add_box("Jungle brush", Vector3(x, 0.35, z), Vector3(3.2, 0.8, 2.6), Color(0.06, 0.22, 0.10))
+
+func _build_jungle_camps() -> void:
+	# Four neutral camps placed in the jungle between the three lanes.
+	var camp_positions := [
+		Vector3(-7.0, 0.0, -5.5),
+		Vector3(7.0, 0.0, 5.5),
+		Vector3(-7.0, 0.0, 5.5),
+		Vector3(7.0, 0.0, -5.5)
+	]
+	for i in range(camp_positions.size()):
+		var pos: Vector3 = camp_positions[i]
+		_add_cylinder("Jungle camp stone ring", pos + Vector3(0, 0.12, 0), 1.65, 0.24, Color(0.25, 0.31, 0.22))
+		_add_cylinder("Jungle camp rune", pos + Vector3(0, 0.26, 0), 1.05, 0.035, Color(0.48, 0.65, 0.30))
+		# Low-poly neutral jungle guardian.
+		var monster := Node3D.new()
+		monster.name = "Neutral Jungle Guardian " + str(i + 1)
+		monster.position = pos + Vector3(0, 0.72, 0)
+		var body_mesh := MeshInstance3D.new()
+		var body_shape := SphereMesh.new()
+		body_shape.radius = 0.72
+		body_shape.height = 1.45
+		body_mesh.mesh = body_shape
+		body_mesh.material_override = _material(Color(0.40, 0.48, 0.27) if i % 2 == 0 else Color(0.38, 0.30, 0.22))
+		monster.add_child(body_mesh)
+		var eye_mesh := SphereMesh.new()
+		eye_mesh.radius = 0.12
+		eye_mesh.height = 0.24
+		for eye_x in [-0.23, 0.23]:
+			var eye := MeshInstance3D.new()
+			eye.mesh = eye_mesh
+			eye.position = Vector3(eye_x, 0.16, -0.58)
+			eye.material_override = _material(Color(1.0, 0.72, 0.18))
+			monster.add_child(eye)
+		battlefield_root.add_child(monster)
+		neutral_monsters.append({"node": monster, "hp": 120.0, "max_hp": 120.0, "kind": "neutral", "name": "Jungle Guardian"})
 
 func _build_bases() -> void:
 	var blue_core := _add_cylinder("Blue Nexus", Vector3(-21, 0.8, 0), 1.6, 1.6, Color(0.10, 0.43, 1.0))
@@ -363,6 +400,13 @@ func _nearest_target(origin: Vector3, own_team: int, include_minions: bool) -> D
 			if d < nearest_distance:
 				nearest_distance = d
 				nearest = {"kind": "minion", "node": minion["node"], "data": minion}
+	for monster in neutral_monsters:
+		if float(monster["hp"]) <= 0.0:
+			continue
+		var d := origin.distance_to((monster["node"] as Node3D).position)
+		if d < nearest_distance:
+			nearest_distance = d
+			nearest = {"kind": "neutral", "node": monster["node"], "data": monster}
 	for structure in structures:
 		if int(structure["team"]) == own_team or float(structure["hp"]) <= 0.0:
 			continue
@@ -378,7 +422,7 @@ func _apply_damage(target: Dictionary, amount: float) -> void:
 	if float(data["hp"]) <= 0.0:
 		if target["kind"] == "hero":
 			data["respawn"] = 6.0
-		elif target["kind"] == "structure":
+		elif target["kind"] == "structure" or target["kind"] == "neutral":
 			(data["node"] as Node3D).visible = false
 
 func _spawn_wave() -> void:
