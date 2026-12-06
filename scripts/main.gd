@@ -131,10 +131,10 @@ func _build_camera() -> void:
 	light.light_energy = 1.15
 	battlefield_root.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 45, 43)
+	camera.position = Vector3(0, 39, 36)
 	camera.rotation_degrees = Vector3(-52, 0, 0)
 	camera.current = true
-	camera.fov = 66
+	camera.fov = 62
 	add_child(camera)
 
 func _build_ui() -> void:
