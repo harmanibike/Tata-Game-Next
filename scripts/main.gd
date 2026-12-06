@@ -562,11 +562,11 @@ func _update_heroes(delta: float) -> void:
 			if attack_requested:
 				_deal_attack(hero, 1.0)
 			if skill_requested and float(hero["skill_cd"]) <= 0.0:
-				_cast_hero_ability(hero, false)
-				hero["skill_cd"] = 7.0
+				if _cast_hero_ability(hero, false):
+					hero["skill_cd"] = 7.0
 			if ultimate_requested and float(hero["ultimate_cd"]) <= 0.0:
-				_cast_hero_ability(hero, true)
-				hero["ultimate_cd"] = 35.0
+				if _cast_hero_ability(hero, true):
+					hero["ultimate_cd"] = 35.0
 		else:
 			_ai_hero(hero, delta)
 		body.position.x = clampf(body.position.x, -19.0, 19.0)
@@ -592,7 +592,7 @@ func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
 
 func _ai_hero(hero: Dictionary, delta: float) -> void:
 	var body: Node3D = hero["node"]
-	# Heroes actively seek enemy heroes and minions before attacking buildings.
+	# AI keeps a role-appropriate distance instead of walking into melee range.
 	var target := _nearest_unit_target(body.position, int(hero["team"]))
 	if target.is_empty():
 		target = _nearest_target(body.position, int(hero["team"]), true)
@@ -602,21 +602,28 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 	var direction := target_node.global_position - body.global_position
 	direction.y = 0.0
 	var distance := direction.length()
-	if distance > 2.6:
+	var role := int(hero["index"])
+	var preferred_range := 2.5
+	if role == 1:
+		preferred_range = 7.0
+	elif role == 3:
+		preferred_range = 9.0
+	elif role == 4:
+		preferred_range = 3.8
+	if distance > preferred_range:
 		body.position += direction.normalized() * 2.8 * delta
-	else:
-		if float(hero["skill_cd"]) <= 0.0 and distance <= (8.5 if int(hero["index"]) == 3 else 5.5):
-			_cast_hero_ability(hero, false)
+	if float(hero["skill_cd"]) <= 0.0 and distance <= (8.0 if role == 1 else (10.0 if role == 3 else 5.5)):
+		if _cast_hero_ability(hero, false):
 			hero["skill_cd"] = 8.0
-		if float(hero["ultimate_cd"]) <= 0.0 and distance <= 5.5:
-			_cast_hero_ability(hero, true)
+	if float(hero["ultimate_cd"]) <= 0.0 and distance <= (10.0 if role == 1 else (14.0 if role == 3 else 7.0)):
+		if _cast_hero_ability(hero, true):
 			hero["ultimate_cd"] = 40.0
-		if float(hero["cooldown"]) <= 0.0:
-			_apply_damage(target, 14.0 if target["kind"] == "hero" else 17.0)
-			hero["cooldown"] = 0.9
+	if distance <= 2.6 and float(hero["cooldown"]) <= 0.0:
+		_apply_damage(target, 14.0 if target["kind"] == "hero" else 17.0)
+		hero["cooldown"] = 0.9
 
 
-func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> void:
+func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
 	var body: Node3D = hero["node"]
 	var team := int(hero["team"])
 	var role := int(hero["index"])
@@ -624,7 +631,7 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> void:
 	if target.is_empty():
 		target = _nearest_target(body.position, team, true)
 	if target.is_empty():
-		return
+		return false
 	var target_node: Node3D = target["node"]
 	var distance := body.global_position.distance_to(target_node.global_position)
 	var power := 1.0
@@ -641,7 +648,6 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> void:
 			radius = 3.2 if not ultimate else 5.0
 		2: # Guardian: restore some health, then shock nearby enemies.
 			if not ultimate:
-				hero["hp"] = minf(HERO_MAX_HP, float(hero["hp"]) + 32.0)
 				power = 1.5
 				reach = 5.0
 				radius = 2.5
@@ -656,7 +662,9 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> void:
 			power = 2.8 if not ultimate else 4.8
 			reach = 6.0 if not ultimate else 7.0
 	if distance > reach:
-		return
+		return false
+	if role == 2 and not ultimate:
+		hero["hp"] = minf(HERO_MAX_HP, float(hero["hp"]) + 32.0)
 	if radius > 0.0:
 		var targets: Array[Dictionary] = []
 		for enemy in heroes:
@@ -673,6 +681,7 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> void:
 			_apply_damage(hit, (34.0 if hit["kind"] == "hero" else 38.0) * power)
 	else:
 		_apply_damage(target, (34.0 if target["kind"] == "hero" else 38.0) * power)
+	return true
 
 
 func _deal_attack(hero: Dictionary, multiplier: float) -> void:
