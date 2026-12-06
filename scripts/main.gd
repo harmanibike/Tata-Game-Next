@@ -482,16 +482,19 @@ func _is_action_control_at(screen_position: Vector2) -> bool:
 	return false
 
 func _pan_camera(screen_delta: Vector2) -> void:
-	if battlefield_camera == null:
+	if battlefield_camera == null or screen_delta.length_squared() < 0.01:
 		return
-	var right := battlefield_camera.global_transform.basis.x
-	right.y = 0.0
-	right = right.normalized()
-	var screen_up := battlefield_camera.global_transform.basis.y
-	screen_up.y = 0.0
-	screen_up = screen_up.normalized()
-	# Dragging the map moves the camera focus in the opposite screen direction.
-	camera_pan_offset += (-right * screen_delta.x + screen_up * screen_delta.y) * CAMERA_PAN_SPEED
+	# Move the CAMERA TARGET across the ground plane. Never translate or rotate
+	# battlefield_root: the arena geometry remains fixed in world coordinates.
+	var camera_basis := battlefield_camera.global_transform.basis
+	var camera_right := camera_basis.x
+	camera_right.y = 0.0
+	camera_right = camera_right.normalized()
+	var camera_forward := -camera_basis.z
+	camera_forward.y = 0.0
+	camera_forward = camera_forward.normalized()
+	# Screen drag pans the view in the opposite direction to the finger.
+	camera_pan_offset += (-camera_right * screen_delta.x + camera_forward * screen_delta.y) * CAMERA_PAN_SPEED
 	var pan_2d := Vector2(camera_pan_offset.x, camera_pan_offset.z)
 	if pan_2d.length() > CAMERA_PAN_LIMIT:
 		pan_2d = pan_2d.normalized() * CAMERA_PAN_LIMIT
@@ -507,8 +510,9 @@ func _update_camera_follow(delta: float) -> void:
 			var player_node := hero["node"] as Node3D
 			var focus := player_node.global_position + camera_pan_offset
 			var desired_position := focus + CAMERA_FOLLOW_OFFSET
-			# Smooth both camera translation and rotation to avoid visible snapping.
-			var follow_weight := 1.0 - exp(-delta * 4.2)
+			# Only the camera moves. The battlefield stays fixed while the view
+			# smoothly follows the controlled hero and the user's pan target.
+			var follow_weight := 1.0 - exp(-delta * 5.0)
 			battlefield_camera.global_position = battlefield_camera.global_position.lerp(desired_position, follow_weight)
 			var desired_transform := battlefield_camera.global_transform
 			desired_transform = desired_transform.looking_at(focus, Vector3.UP)
