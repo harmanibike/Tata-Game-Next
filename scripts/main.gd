@@ -115,8 +115,9 @@ func _build_jungle_camps() -> void:
 		neutral_monsters.append({"node": monster, "hp": 120.0, "max_hp": 120.0, "kind": "neutral", "name": "Jungle Guardian"})
 
 func _build_bases() -> void:
-	var blue_core := _add_cylinder("Blue Nexus", Vector3(-16, 0.8, -16), 1.6, 1.6, Color(0.10, 0.43, 1.0))
-	var red_core := _add_cylinder("Red Nexus", Vector3(16, 0.8, 16), 1.6, 1.6, Color(1.0, 0.18, 0.12))
+	# Place both nexuses at opposite diamond tips so all three lanes reach them.
+	var blue_core := _add_cylinder("Blue Nexus", Vector3(-17.0, 0.8, 0.0), 1.8, 1.6, Color(0.10, 0.43, 1.0))
+	var red_core := _add_cylinder("Red Nexus", Vector3(17.0, 0.8, 0.0), 1.8, 1.6, Color(1.0, 0.18, 0.12))
 	structures.append({"node": blue_core, "team": BLUE, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Blue Nexus"})
 	structures.append({"node": red_core, "team": RED, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Red Nexus"})
 
