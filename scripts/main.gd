@@ -123,24 +123,10 @@ func _build_arena() -> void:
 	_add_box("Inner grass", Vector3(0, 0.105, 0), Vector3(39.8, 0.08, 39.8), Color(0.19, 0.39, 0.22))
 	# Three separate diagonal routes: Gold (lower), Mid and EXP (upper).
 	# Three parallel routes run diagonally between separate gates at each base.
-	var gold: Array[Vector3] = [
-		Vector3(-18,0.18,11), Vector3(-13,0.18,9), Vector3(-8,0.18,6),
-		Vector3(-3,0.18,2), Vector3(2,0.18,-3), Vector3(7,0.18,-7),
-		Vector3(12,0.18,-11), Vector3(18,0.18,-19)
-	]
-	var mid: Array[Vector3] = [
-		Vector3(-18,0.18,18), Vector3(-12,0.18,12), Vector3(-6,0.18,6),
-		Vector3(0,0.18,0), Vector3(6,0.18,-6), Vector3(12,0.18,-12),
-		Vector3(18,0.18,-18)
-	]
-	var exp: Array[Vector3] = [
-		Vector3(-11,0.18,18), Vector3(-9,0.18,13), Vector3(-6,0.18,8),
-		Vector3(-2,0.18,3), Vector3(3,0.18,-2), Vector3(8,0.18,-6),
-		Vector3(12,0.18,-9), Vector3(19,0.18,-12)
-	]
-	_add_lane_path("Gold Lane", gold, 4.8, Color(0.48,0.43,0.34))
-	_add_lane_path("Mid Lane", mid, 5.7, Color(0.55,0.50,0.40))
-	_add_lane_path("EXP Lane", exp, 4.8, Color(0.48,0.43,0.34))
+	# Draw the same canonical paths used by minion movement and turret placement.
+	_add_lane_path("Gold Lane", _lane_points(0), 4.8, Color(0.48,0.43,0.34))
+	_add_lane_path("Mid Lane", _lane_points(1), 5.7, Color(0.55,0.50,0.40))
+	_add_lane_path("EXP Lane", _lane_points(2), 4.8, Color(0.48,0.43,0.34))
 	# Winding river crosses the three routes; stone bridges mark crossings.
 	var river: Array[Vector3] = [
 		Vector3(-17,0.14,-15), Vector3(-11,0.14,-10), Vector3(-6,0.14,-5),
@@ -232,10 +218,10 @@ func _lane_points(lane_id: int) -> Array[Vector3]:
 	# Three readable, non-crossing diagonal lanes. The outer routes stay
 	# separated from Mid through the jungle, then converge near the enemy base.
 	if lane_id == 0: # Gold lane: upper outer route
-		return [Vector3(-18,0.45,10),Vector3(-14,0.45,7),Vector3(-10,0.45,3),Vector3(-6,0.45,-1),Vector3(-2,0.45,-5),Vector3(3,0.45,-10),Vector3(9,0.45,-15),Vector3(18,0.45,-19)]
+		return [Vector3(-18,0.18,10),Vector3(-14,0.18,7),Vector3(-10,0.18,3),Vector3(-6,0.18,-1),Vector3(-2,0.18,-5),Vector3(3,0.18,-10),Vector3(9,0.18,-15),Vector3(18,0.18,-19)]
 	if lane_id == 2: # EXP lane: lower outer route
-		return [Vector3(-10,0.45,18),Vector3(-7,0.45,14),Vector3(-3,0.45,10),Vector3(1,0.45,6),Vector3(5,0.45,2),Vector3(10,0.45,-3),Vector3(15,0.45,-9),Vector3(19,0.45,-12)]
-	return [Vector3(-18,0.45,18),Vector3(-12,0.45,12),Vector3(-6,0.45,6),Vector3(0,0.45,0),Vector3(6,0.45,-6),Vector3(12,0.45,-12),Vector3(18,0.45,-18)]
+		return [Vector3(-10,0.18,18),Vector3(-7,0.18,14),Vector3(-3,0.18,10),Vector3(1,0.18,6),Vector3(5,0.18,2),Vector3(10,0.18,-3),Vector3(15,0.18,-9),Vector3(19,0.18,-12)]
+	return [Vector3(-18,0.18,18),Vector3(-12,0.18,12),Vector3(-6,0.18,6),Vector3(0,0.18,0),Vector3(6,0.18,-6),Vector3(12,0.18,-12),Vector3(18,0.18,-18)]
 
 func _lane_point(lane_id: int, progress: float) -> Vector3:
 	var points := _lane_points(lane_id)
