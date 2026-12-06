@@ -630,9 +630,9 @@ func _show_match_result(player_won: bool) -> void:
 	panel.anchor_right = 0.5
 	panel.anchor_bottom = 0.5
 	panel.offset_left = -210.0
-	panel.offset_top = -105.0
+	panel.offset_top = -145.0
 	panel.offset_right = 210.0
-	panel.offset_bottom = 105.0
+	panel.offset_bottom = 145.0
 	var panel_style := StyleBoxFlat.new()
 	panel_style.bg_color = Color(0.055, 0.085, 0.12, 0.98)
 	panel_style.border_width_left = 3
@@ -662,11 +662,18 @@ func _show_match_result(player_won: bool) -> void:
 	detail.add_theme_color_override("font_color", Color(0.9, 0.94, 1.0))
 	content.add_child(detail)
 	var hint := Label.new()
-	hint.text = "PERTANDINGAN SELESAI"
+	hint.text = "DURASI %02d:%02d  •  PERTANDINGAN SELESAI" % [int(match_seconds) / 60, int(match_seconds) % 60]
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color(0.62, 0.72, 0.82))
 	content.add_child(hint)
+	var replay_button := Button.new()
+	replay_button.text = "MAIN LAGI"
+	replay_button.custom_minimum_size = Vector2(190, 48)
+	replay_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	replay_button.add_theme_font_size_override("font_size", 19)
+	replay_button.pressed.connect(_restart_match)
+	content.add_child(replay_button)
 	var layer := get_node_or_null("MatchResultLayer") as CanvasLayer
 	if layer == null:
 		layer = CanvasLayer.new()
@@ -674,6 +681,9 @@ func _show_match_result(player_won: bool) -> void:
 		layer.layer = 20
 		add_child(layer)
 	layer.add_child(result_overlay)
+
+func _restart_match() -> void:
+	get_tree().reload_current_scene()
 
 func _update_ui() -> void:
 	var blue_alive := 0
