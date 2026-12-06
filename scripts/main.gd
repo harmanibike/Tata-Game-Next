@@ -668,11 +668,17 @@ func _update_heroes(delta: float) -> void:
 					Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
 					Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
 				)
-			# Convert screen joystick axes into the rotated battlefield's local axes.
-			var arena_basis := battlefield_root.global_transform.basis.inverse()
-			var arena_move := arena_basis * Vector3(move.x, 0.0, move.y)
-			arena_move.y = 0.0
-			body.position += arena_move.normalized() * move.length() * 6.8 * delta
+			# Make joystick directions camera-relative so up/right on the screen
+			# always move up/right on the displayed diamond battlefield.
+			var camera_right := battlefield_camera.global_transform.basis.x
+			camera_right.y = 0.0
+			camera_right = camera_right.normalized()
+			var camera_forward := -battlefield_camera.global_transform.basis.z
+			camera_forward.y = 0.0
+			camera_forward = camera_forward.normalized()
+			var arena_move := camera_right * move.x + camera_forward * move.y
+			if arena_move.length() > 0.001:
+				body.position += arena_move.normalized() * move.length() * 6.8 * delta
 			if attack_requested:
 				_deal_attack(hero, 1.0)
 			if skill_requested and float(hero["skill_cd"]) <= 0.0:
