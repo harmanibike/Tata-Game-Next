@@ -53,23 +53,23 @@ func _process(delta: float) -> void:
 	_update_ui()
 
 func _build_arena() -> void:
-	_add_box("Grass", Vector3(0, -0.25, 0), Vector3(36, 0.5, 24), Color(0.12, 0.30, 0.17))
-	_add_box("Main lane", Vector3(0, 0.015, 0), Vector3(36, 0.08, 5.2), Color(0.43, 0.39, 0.30))
-	for z in [-8.0, 8.0]:
-		_add_box("Jungle path", Vector3(0, 0.0, z), Vector3(28, 0.06, 2.0), Color(0.20, 0.34, 0.20))
-	for x in [-5.0, 5.0]:
-		for z in [-9.0, 9.0]:
-			_add_box("Bush", Vector3(x, 0.35, z), Vector3(2.4, 0.7, 2.4), Color(0.06, 0.22, 0.10))
+	_add_box("Grass", Vector3(0, -0.25, 0), Vector3(48, 0.5, 36), Color(0.12, 0.30, 0.17))
+	_add_box("Main lane", Vector3(0, 0.015, 0), Vector3(48, 0.08, 7.0), Color(0.43, 0.39, 0.30))
+	for z in [-12.0, 12.0]:
+		_add_box("Jungle path", Vector3(0, 0.0, z), Vector3(40, 0.06, 3.0), Color(0.20, 0.34, 0.20))
+	for x in [-10.0, 0.0, 10.0]:
+		for z in [-14.0, 14.0]:
+			_add_box("Bush", Vector3(x, 0.35, z), Vector3(3.0, 0.8, 3.0), Color(0.06, 0.22, 0.10))
 
 func _build_bases() -> void:
-	var blue_core := _add_cylinder("Blue Nexus", Vector3(-16, 0.8, 0), 1.6, 1.6, Color(0.10, 0.43, 1.0))
-	var red_core := _add_cylinder("Red Nexus", Vector3(16, 0.8, 0), 1.6, 1.6, Color(1.0, 0.18, 0.12))
+	var blue_core := _add_cylinder("Blue Nexus", Vector3(-21, 0.8, 0), 1.6, 1.6, Color(0.10, 0.43, 1.0))
+	var red_core := _add_cylinder("Red Nexus", Vector3(21, 0.8, 0), 1.6, 1.6, Color(1.0, 0.18, 0.12))
 	structures.append({"node": blue_core, "team": BLUE, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Blue Nexus"})
 	structures.append({"node": red_core, "team": RED, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Red Nexus"})
 
 func _build_turrets() -> void:
-	_add_turret(Vector3(-9, 0, 0), BLUE)
-	_add_turret(Vector3(9, 0, 0), RED)
+	_add_turret(Vector3(-12, 0, 0), BLUE)
+	_add_turret(Vector3(12, 0, 0), RED)
 
 func _build_camera() -> void:
 	var light := DirectionalLight3D.new()
@@ -77,10 +77,10 @@ func _build_camera() -> void:
 	light.light_energy = 1.15
 	battlefield_root.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 32, 30)
+	camera.position = Vector3(0, 39, 37)
 	camera.rotation_degrees = Vector3(-52, 0, 0)
 	camera.current = true
-	camera.fov = 58
+	camera.fov = 62
 	add_child(camera)
 
 func _build_ui() -> void:
@@ -168,8 +168,8 @@ func _on_skill_pressed() -> void:
 func _spawn_teams() -> void:
 	for i in range(HEROES_PER_TEAM):
 		var z := float(i - 2) * 2.0
-		_spawn_hero(BLUE, Vector3(-11.0, 0.9, z), i == 0, i)
-		_spawn_hero(RED, Vector3(11.0, 0.9, z), false, i)
+		_spawn_hero(BLUE, Vector3(-15.0, 0.9, z), i == 0, i)
+		_spawn_hero(RED, Vector3(15.0, 0.9, z), false, i)
 
 func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void:
 	var body := CharacterBody3D.new()
@@ -287,7 +287,7 @@ func _update_heroes(delta: float) -> void:
 		else:
 			_ai_hero(hero, delta)
 		body.position.x = clampf(body.position.x, -16.8, 16.8)
-		body.position.z = clampf(body.position.z, -10.5, 10.5)
+		body.position.z = clampf(body.position.z, -16.0, 16.0)
 		_animate_hero(hero, delta, body.position.distance_to(previous_position) > 0.01)
 	attack_requested = false
 	skill_requested = false
