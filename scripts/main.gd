@@ -358,11 +358,8 @@ func _build_ui() -> void:
 	layer.add_child(player_hp_bar)
 
 	joystick_area = Control.new()
-	joystick_area.position = Vector2(24, 0)
-	joystick_area.anchor_top = 1.0
-	joystick_area.anchor_bottom = 1.0
-	joystick_area.offset_top = -190
-	joystick_area.offset_bottom = -24
+	joystick_area.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	joystick_area.position = Vector2(24, -190)
 	joystick_area.size = Vector2(166, 166)
 	joystick_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(joystick_area)
@@ -427,10 +424,10 @@ func _input(event: InputEvent) -> void:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
 			active_touches[touch.index] = touch.position
-			if joystick_area != null and joystick_area.get_global_rect().has_point(touch.position) and joystick_touch == -1:
+			if _is_joystick_screen_zone(touch.position) and joystick_touch == -1:
 				joystick_touch = touch.index
 				_update_joystick(touch.position)
-			elif not _is_action_control_at(touch.position):
+			elif not _is_joystick_screen_zone(touch.position) and not _is_action_control_at(touch.position):
 				camera_pan_touch = touch.index
 				camera_pan_last = touch.position
 			if active_touches.size() == 2 and joystick_touch == -1:
@@ -465,6 +462,13 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and camera_pan_mouse:
 		_pan_camera((event as InputEventMouseMotion).relative)
 
+func _is_joystick_screen_zone(screen_position: Vector2) -> bool:
+	# Reserve a fixed bottom-left touch zone for movement. It is deliberately
+	# independent of camera transforms, so a drag here can never pan the camera.
+	var viewport_size := get_viewport().get_visible_rect().size
+	var safe_zone := Rect2(Vector2(0.0, viewport_size.y - 230.0), Vector2(220.0, 230.0))
+	return safe_zone.has_point(screen_position) or (joystick_area != null and joystick_area.get_global_rect().has_point(screen_position))
+
 func _is_action_control_at(screen_position: Vector2) -> bool:
 	for control in [attack_button, skill_button, ultimate_button]:
 		if control != null and control.get_global_rect().has_point(screen_position):
@@ -497,8 +501,14 @@ func _update_camera_follow(delta: float) -> void:
 			var player_node := hero["node"] as Node3D
 			var focus := player_node.global_position + camera_pan_offset
 			var desired_position := focus + CAMERA_FOLLOW_OFFSET
-			battlefield_camera.global_position = battlefield_camera.global_position.lerp(desired_position, 1.0 - exp(-delta * 5.5))
-			battlefield_camera.look_at(focus, Vector3.UP)
+			# Smooth both camera translation and rotation to avoid visible snapping.
+			var follow_weight := 1.0 - exp(-delta * 4.2)
+			battlefield_camera.global_position = battlefield_camera.global_position.lerp(desired_position, follow_weight)
+			var desired_transform := battlefield_camera.global_transform
+			desired_transform = desired_transform.looking_at(focus, Vector3.UP)
+			var current_rotation := battlefield_camera.global_transform.basis.get_rotation_quaternion()
+			var target_rotation := desired_transform.basis.get_rotation_quaternion()
+			battlefield_camera.global_transform = Transform3D(Basis(current_rotation.slerp(target_rotation, 1.0 - exp(-delta * 6.0))), battlefield_camera.global_position)
 			return
 
 func _start_pinch_zoom() -> void:
