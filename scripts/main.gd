@@ -581,29 +581,11 @@ func _pan_camera(screen_delta: Vector2) -> void:
 		camera_pan_offset.x = pan_2d.x
 		camera_pan_offset.z = pan_2d.y
 
-func _update_camera_follow(delta: float) -> void:
-	if battlefield_camera == null:
-		return
-	# Follow only the locally controlled BLUE hero, never an AI hero.
-	for hero in heroes:
-		if bool(hero.get("player", false)):
-			var player_node := hero["node"] as Node3D
-			# Keep the full map centered for the opening view, then ease into
-			# player-follow mode instead of snapping toward the blue base corner.
-			camera_intro_elapsed = minf(camera_intro_elapsed + delta, CAMERA_INTRO_DURATION)
-			var intro_blend := camera_intro_elapsed / CAMERA_INTRO_DURATION
-			intro_blend = intro_blend * intro_blend * (3.0 - 2.0 * intro_blend)
-			var focus := Vector3.ZERO.lerp(player_node.global_position, intro_blend) + camera_pan_offset
-			var desired_position := focus + CAMERA_FOLLOW_OFFSET
-			# Only the camera moves. The battlefield stays fixed while the view
-			# smoothly follows the controlled hero and the user's pan target.
-			var follow_weight := 1.0 - exp(-delta * 4.0)
-			battlefield_camera.global_position = battlefield_camera.global_position.lerp(desired_position, follow_weight)
-			var desired_transform := battlefield_camera.global_transform.looking_at(focus, Vector3.UP)
-			var current_rotation := battlefield_camera.global_transform.basis.get_rotation_quaternion()
-			var target_rotation := desired_transform.basis.get_rotation_quaternion()
-			battlefield_camera.global_transform = Transform3D(Basis(current_rotation.slerp(target_rotation, 1.0 - exp(-delta * 5.0))), battlefield_camera.global_position)
-			return
+func _update_camera_follow(_delta: float) -> void:
+	# Fixed battlefield camera: never track the player or AI heroes.
+	# The camera keeps its original centered position and angle; only the
+	# dedicated pinch / mouse-wheel zoom handlers may change its FOV.
+	return
 
 func _start_pinch_zoom() -> void:
 	var points: Array = active_touches.values()
