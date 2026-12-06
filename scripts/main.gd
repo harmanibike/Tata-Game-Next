@@ -119,8 +119,14 @@ func _build_bases() -> void:
 	# Place both nexuses at opposite diamond tips so all three lanes reach them.
 	var blue_core := _add_cylinder("Blue Nexus", Vector3(-17.0, 0.8, 0.0), 1.8, 1.6, Color(0.10, 0.43, 1.0))
 	var red_core := _add_cylinder("Red Nexus", Vector3(17.0, 0.8, 0.0), 1.8, 1.6, Color(1.0, 0.18, 0.12))
-	structures.append({"node": blue_core, "team": BLUE, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Blue Nexus"})
-	structures.append({"node": red_core, "team": RED, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Red Nexus"})
+	var blue_data := {"node": blue_core, "team": BLUE, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Blue Nexus"}
+	var red_data := {"node": red_core, "team": RED, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Red Nexus"}
+	blue_data["hp_fill"] = _create_unit_hp_bar(blue_core, 1.55, 2.35)
+	red_data["hp_fill"] = _create_unit_hp_bar(red_core, 1.55, 2.35)
+	blue_data["hp_bar_width"] = 2.35
+	red_data["hp_bar_width"] = 2.35
+	structures.append(blue_data)
+	structures.append(red_data)
 
 func _build_turrets() -> void:
 	for lane_z in [-11.0, 0.0, 11.0]:
@@ -512,16 +518,16 @@ func _create_unit_hp_bar(parent: Node3D, height: float, width: float) -> MeshIns
 	return fill
 
 func _update_unit_health_bars() -> void:
-	for unit in heroes + minions:
+	for unit in heroes + minions + structures:
 		if not unit.has("hp_fill"):
 			continue
 		var fill: MeshInstance3D = unit["hp_fill"]
 		var width := float(unit["hp_bar_width"])
-		var max_hp := HERO_MAX_HP if unit.has("player") else MINION_MAX_HP
+		var max_hp := float(unit.get("max_hp", HERO_MAX_HP if unit.has("player") else MINION_MAX_HP))
 		var ratio := clampf(float(unit["hp"]) / max_hp, 0.0, 1.0)
 		fill.scale.x = ratio
 		fill.position.x = -(width - 0.035) * (1.0 - ratio) * 0.5
-		fill.visible = ratio > 0.0
+		fill.visible = ratio > 0.0 and (unit["node"] as Node3D).visible
 		var material := fill.material_override as StandardMaterial3D
 		if material != null:
 			material.albedo_color = Color(0.18, 0.88, 0.30) if ratio > 0.55 else (Color(1.0, 0.72, 0.12) if ratio > 0.25 else Color(1.0, 0.16, 0.12))
@@ -534,6 +540,8 @@ func _apply_damage(target: Dictionary, amount: float) -> void:
 			data["respawn"] = 6.0
 		elif target["kind"] == "structure" or target["kind"] == "neutral":
 			(data["node"] as Node3D).visible = false
+			if data.has("hp_fill"):
+				(data["hp_fill"] as MeshInstance3D).visible = false
 
 func _spawn_wave() -> void:
 	# One minion lane group on each of the three routes per wave.
@@ -576,6 +584,8 @@ func _update_minions(delta: float) -> void:
 func _add_turret(pos: Vector3, team: int) -> void:
 	var body := _add_cylinder("Turret", pos + Vector3(0, 1.1, 0), 0.72, 2.2, Color(0.28, 0.58, 1.0) if team == BLUE else Color(1.0, 0.32, 0.22))
 	var turret_data := {"node": body, "team": team, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret"}
+	turret_data["hp_fill"] = _create_unit_hp_bar(body, 1.45, 1.35)
+	turret_data["hp_bar_width"] = 1.35
 	turrets.append(turret_data)
 	structures.append(turret_data)
 
