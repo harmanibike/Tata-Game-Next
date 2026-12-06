@@ -43,12 +43,15 @@ func _ready() -> void:
 	battlefield_root.name = "DiagonalBattlefield"
 	battlefield_root.rotation_degrees.y = 45.0
 	add_child(battlefield_root)
+	# Bring up the camera and a visible HUD before creating gameplay objects.
+	# If a later scene object fails on a particular Android GPU, the app is not
+	# left looking like an empty black screen.
+	_build_camera()
+	_build_ui()
 	_build_arena()
 	_build_jungle_camps()
 	_build_bases()
 	_build_turrets()
-	_build_camera()
-	_build_ui()
 	_spawn_teams()
 	_spawn_wave()
 
@@ -205,17 +208,28 @@ func _build_turrets() -> void:
 		_add_turret(_lane_point(lane_id, 0.70), RED)
 
 func _build_camera() -> void:
+	# Explicit ambient environment avoids overly dark rendering on mobile GPUs.
+	var world := WorldEnvironment.new()
+	world.name = "BattlefieldEnvironment"
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Color(0.025, 0.045, 0.065, 1.0)
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color(0.78, 0.82, 0.88)
+	environment.ambient_light_energy = 0.85
+	world.environment = environment
+	add_child(world)
 	var light := DirectionalLight3D.new()
 	light.rotation_degrees = Vector3(-55, -25, 0)
-	light.light_energy = 1.15
+	light.light_energy = 1.4
 	battlefield_root.add_child(light)
 	battlefield_camera = Camera3D.new()
 	battlefield_camera.name = "BattlefieldCamera"
-	battlefield_camera.position = Vector3(0, 39, 36)
-	battlefield_camera.rotation_degrees = Vector3(-52, 0, 0)
-	battlefield_camera.current = true
-	battlefield_camera.fov = 62
+	battlefield_camera.position = Vector3(0, 43, 34)
+	battlefield_camera.fov = 70.0
 	add_child(battlefield_camera)
+	battlefield_camera.look_at(Vector3.ZERO, Vector3.UP)
+	battlefield_camera.make_current()
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
