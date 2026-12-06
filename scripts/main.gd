@@ -226,10 +226,12 @@ func _add_base_gate(pos: Vector3, tint: Color) -> void:
 	var lintel := _add_box("Base gate lintel", pos + Vector3(0, 1.72, 0), Vector3(4.8, 0.42, 0.62), tint)
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
+	# Three readable, non-crossing diagonal lanes. The outer routes stay
+	# separated from Mid through the jungle, then converge near the enemy base.
 	if lane_id == 0: # Gold lane: upper outer route
-		return [Vector3(-18,0.45,11),Vector3(-13,0.45,9),Vector3(-8,0.45,6),Vector3(-3,0.45,2),Vector3(2,0.45,-3),Vector3(7,0.45,-7),Vector3(12,0.45,-11),Vector3(18,0.45,-19)]
+		return [Vector3(-18,0.45,10),Vector3(-14,0.45,7),Vector3(-10,0.45,3),Vector3(-6,0.45,-1),Vector3(-2,0.45,-5),Vector3(3,0.45,-10),Vector3(9,0.45,-15),Vector3(18,0.45,-19)]
 	if lane_id == 2: # EXP lane: lower outer route
-		return [Vector3(-11,0.45,18),Vector3(-9,0.45,13),Vector3(-6,0.45,8),Vector3(-2,0.45,3),Vector3(3,0.45,-2),Vector3(8,0.45,-6),Vector3(12,0.45,-9),Vector3(19,0.45,-12)]
+		return [Vector3(-10,0.45,18),Vector3(-7,0.45,14),Vector3(-3,0.45,10),Vector3(1,0.45,6),Vector3(5,0.45,2),Vector3(10,0.45,-3),Vector3(15,0.45,-9),Vector3(19,0.45,-12)]
 	return [Vector3(-18,0.45,18),Vector3(-12,0.45,12),Vector3(-6,0.45,6),Vector3(0,0.45,0),Vector3(6,0.45,-6),Vector3(12,0.45,-12),Vector3(18,0.45,-18)]
 
 func _lane_point(lane_id: int, progress: float) -> Vector3:
