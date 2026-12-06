@@ -227,7 +227,7 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 				joint.rotation.y = angle
 				joint.material_override = _material(Color(0.34, 0.33, 0.29))
 				battlefield_root.add_child(joint)
-		else:
+		elif label == "River channel":
 			# River banks frame the water channel with natural dark earth and stone.
 			for side in [-1.0, 1.0]:
 				var bank := MeshInstance3D.new()
