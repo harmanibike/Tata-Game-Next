@@ -37,6 +37,13 @@ var boot_status_label: Label
 var active_touches: Dictionary = {}
 var pinch_start_distance := 0.0
 var pinch_start_fov := 62.0
+var camera_pan_touch := -1
+var camera_pan_last := Vector2.ZERO
+var camera_pan_offset := Vector3.ZERO
+var camera_pan_mouse := false
+const CAMERA_FOLLOW_OFFSET := Vector3(22.0, 39.0, 22.0)
+const CAMERA_PAN_SPEED := 0.035
+const CAMERA_PAN_LIMIT := 13.0
 const MIN_CAMERA_FOV := 38.0
 const MAX_CAMERA_FOV := 72.0
 
@@ -109,6 +116,7 @@ func _process(delta: float) -> void:
 		_spawn_wave()
 		wave_timer = 18.0
 	_update_heroes(delta)
+	_update_camera_follow(delta)
 	_update_minions(delta)
 	_update_turrets(delta)
 	_update_unit_health_bars()
@@ -323,7 +331,7 @@ func _build_camera() -> void:
 	battlefield_camera.name = "BattlefieldCamera"
 	# View from the diagonal so the square map reads as a diamond and the
 	# blue/red nexus corners project to the left/right sides of the screen.
-	battlefield_camera.position = Vector3(22,39,22)
+	battlefield_camera.position = CAMERA_FOLLOW_OFFSET
 	battlefield_camera.fov = 55.0
 	add_child(battlefield_camera)
 	battlefield_camera.look_at(Vector3.ZERO,Vector3.UP)
@@ -419,31 +427,79 @@ func _input(event: InputEvent) -> void:
 		var touch := event as InputEventScreenTouch
 		if touch.pressed:
 			active_touches[touch.index] = touch.position
-			if active_touches.size() == 2:
-				_start_pinch_zoom()
-			if joystick_area.get_global_rect().has_point(touch.position) and joystick_touch == -1:
+			if joystick_area != null and joystick_area.get_global_rect().has_point(touch.position) and joystick_touch == -1:
 				joystick_touch = touch.index
 				_update_joystick(touch.position)
+			elif not _is_action_control_at(touch.position):
+				camera_pan_touch = touch.index
+				camera_pan_last = touch.position
+			if active_touches.size() == 2 and joystick_touch == -1:
+				_start_pinch_zoom()
 		else:
 			active_touches.erase(touch.index)
 			if touch.index == joystick_touch:
 				joystick_touch = -1
 				joystick_vector = Vector2.ZERO
+			if touch.index == camera_pan_touch:
+				camera_pan_touch = -1
 			if active_touches.size() < 2:
 				pinch_start_distance = 0.0
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
 		active_touches[drag.index] = drag.position
-		if active_touches.size() >= 2:
+		if active_touches.size() >= 2 and joystick_touch == -1:
 			_update_pinch_zoom()
 		elif drag.index == joystick_touch:
 			_update_joystick(drag.position)
+		elif drag.index == camera_pan_touch:
+			_pan_camera(drag.position - camera_pan_last)
+			camera_pan_last = drag.position
 	elif event is InputEventMouseButton and battlefield_camera != null:
 		var mouse_button := event as InputEventMouseButton
-		if mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP:
+		if mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP and mouse_button.pressed:
 			battlefield_camera.fov = maxf(MIN_CAMERA_FOV, battlefield_camera.fov - 3.0)
-		elif mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+		elif mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN and mouse_button.pressed:
 			battlefield_camera.fov = minf(MAX_CAMERA_FOV, battlefield_camera.fov + 3.0)
+		elif mouse_button.button_index == MOUSE_BUTTON_LEFT:
+			camera_pan_mouse = mouse_button.pressed
+	elif event is InputEventMouseMotion and camera_pan_mouse:
+		_pan_camera((event as InputEventMouseMotion).relative)
+
+func _is_action_control_at(screen_position: Vector2) -> bool:
+	for control in [attack_button, skill_button, ultimate_button]:
+		if control != null and control.get_global_rect().has_point(screen_position):
+			return true
+	return false
+
+func _pan_camera(screen_delta: Vector2) -> void:
+	if battlefield_camera == null:
+		return
+	var right := battlefield_camera.global_transform.basis.x
+	right.y = 0.0
+	right = right.normalized()
+	var screen_up := battlefield_camera.global_transform.basis.y
+	screen_up.y = 0.0
+	screen_up = screen_up.normalized()
+	# Dragging the map moves the camera focus in the opposite screen direction.
+	camera_pan_offset += (-right * screen_delta.x + screen_up * screen_delta.y) * CAMERA_PAN_SPEED
+	var pan_2d := Vector2(camera_pan_offset.x, camera_pan_offset.z)
+	if pan_2d.length() > CAMERA_PAN_LIMIT:
+		pan_2d = pan_2d.normalized() * CAMERA_PAN_LIMIT
+		camera_pan_offset.x = pan_2d.x
+		camera_pan_offset.z = pan_2d.y
+
+func _update_camera_follow(delta: float) -> void:
+	if battlefield_camera == null:
+		return
+	# Follow only the locally controlled BLUE hero, never an AI hero.
+	for hero in heroes:
+		if bool(hero.get("player", false)):
+			var player_node := hero["node"] as Node3D
+			var focus := player_node.global_position + camera_pan_offset
+			var desired_position := focus + CAMERA_FOLLOW_OFFSET
+			battlefield_camera.global_position = battlefield_camera.global_position.lerp(desired_position, 1.0 - exp(-delta * 5.5))
+			battlefield_camera.look_at(focus, Vector3.UP)
+			return
 
 func _start_pinch_zoom() -> void:
 	var points: Array = active_touches.values()
