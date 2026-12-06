@@ -521,11 +521,15 @@ func _update_minions(delta: float) -> void:
 			continue
 		minion["cooldown"] = maxf(0.0, float(minion["cooldown"]) - delta)
 		var body: Node3D = minion["node"]
-		var target := _nearest_target(body.position, int(minion["team"]), true)
-		if not target.is_empty() and body.position.distance_to((target["node"] as Node3D).position) < 1.8:
+		# Minions engage enemy heroes/minions first, then advance toward enemy structures.
+		var target := _nearest_unit_target(body.position, int(minion["team"]))
+		if target.is_empty():
+			target = _nearest_target(body.position, int(minion["team"]), true)
+		var attack_range := 2.0 if not target.is_empty() and target["kind"] == "hero" else 1.8
+		if not target.is_empty() and body.position.distance_to((target["node"] as Node3D).position) < attack_range:
 			if float(minion["cooldown"]) <= 0.0:
-				_apply_damage(target, 4.0)
-				minion["cooldown"] = 1.5
+				_apply_damage(target, 7.0 if target["kind"] == "hero" else 5.0)
+				minion["cooldown"] = 1.25
 		else:
 			body.position.x += float(minion["direction"]) * 1.25 * delta
 	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
