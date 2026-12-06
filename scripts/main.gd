@@ -71,7 +71,7 @@ func _initialize_game() -> void:
 	await _set_boot_stage("Menyiapkan arena...")
 	battlefield_root = Node3D.new()
 	battlefield_root.name = "DiagonalBattlefield"
-	battlefield_root.rotation_degrees.y = 0.0
+	battlefield_root.rotation_degrees.y = 45.0
 	add_child(battlefield_root)
 	await _set_boot_stage("Menyiapkan kamera...")
 	_build_camera()
