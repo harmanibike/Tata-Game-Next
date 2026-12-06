@@ -401,31 +401,58 @@ func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
 
 func _ai_hero(hero: Dictionary, delta: float) -> void:
 	var body: Node3D = hero["node"]
-	var target := _nearest_target(body.position, int(hero["team"]), true)
+	# Heroes actively seek enemy heroes and minions before attacking buildings.
+	var target := _nearest_unit_target(body.position, int(hero["team"]))
+	if target.is_empty():
+		target = _nearest_target(body.position, int(hero["team"]), true)
 	if target.is_empty():
 		return
 	var target_node: Node3D = target["node"]
-	var distance := body.position.distance_to(target_node.position)
-	if distance > 2.1:
-		var direction := target_node.position - body.position
-		direction.y = 0.0
-		body.position += direction.normalized() * 2.6 * delta
+	var direction := target_node.global_position - body.global_position
+	direction.y = 0.0
+	var distance := direction.length()
+	if distance > 2.6:
+		body.position += direction.normalized() * 2.8 * delta
 	elif float(hero["cooldown"]) <= 0.0:
-		_apply_damage(target, 10.0)
-		hero["cooldown"] = 1.15
+		_apply_damage(target, 14.0 if target["kind"] == "hero" else 17.0)
+		hero["cooldown"] = 0.9
 
 func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 	if float(hero["cooldown"]) > 0.0 and multiplier < 2.0:
 		return
 	var body: Node3D = hero["node"]
-	var target := _nearest_target(body.position, int(hero["team"]), true)
+	# Manual attack prioritizes enemy heroes, then enemy minions.
+	var target := _nearest_unit_target(body.position, int(hero["team"]))
+	if target.is_empty():
+		target = _nearest_target(body.position, int(hero["team"]), true)
 	if target.is_empty():
 		return
 	var target_node: Node3D = target["node"]
-	if body.position.distance_to(target_node.position) > (5.0 if multiplier > 1.5 else 3.2):
+	var attack_range := 5.2 if multiplier > 1.5 else 3.8
+	if body.global_position.distance_to(target_node.global_position) > attack_range:
 		return
-	_apply_damage(target, 18.0 * multiplier)
+	var base_damage := 22.0 if target["kind"] == "hero" else 26.0
+	_apply_damage(target, base_damage * multiplier)
 	hero["cooldown"] = 0.65
+
+func _nearest_unit_target(origin: Vector3, own_team: int) -> Dictionary:
+	var nearest: Dictionary = {}
+	var nearest_distance := 9999.0
+	for hero in heroes:
+		if int(hero["team"]) == own_team or float(hero["hp"]) <= 0.0:
+			continue
+		var d := origin.distance_to((hero["node"] as Node3D).position)
+		if d < nearest_distance:
+			nearest_distance = d
+			nearest = {"kind": "hero", "node": hero["node"], "data": hero}
+	for minion in minions:
+		if int(minion["team"]) == own_team or float(minion["hp"]) <= 0.0:
+			continue
+		var d := origin.distance_to((minion["node"] as Node3D).position)
+		if d < nearest_distance:
+			nearest_distance = d
+			nearest = {"kind": "minion", "node": minion["node"], "data": minion}
+	return nearest
 
 func _nearest_target(origin: Vector3, own_team: int, include_minions: bool) -> Dictionary:
 	var nearest: Dictionary = {}
