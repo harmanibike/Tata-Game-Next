@@ -32,6 +32,8 @@ var skill_button: Button
 var game_over := false
 var result_overlay: Control
 var battlefield_camera: Camera3D
+var boot_overlay: CanvasLayer
+var boot_status_label: Label
 var active_touches: Dictionary = {}
 var pinch_start_distance := 0.0
 var pinch_start_fov := 62.0
@@ -39,21 +41,58 @@ const MIN_CAMERA_FOV := 42.0
 const MAX_CAMERA_FOV := 78.0
 
 func _ready() -> void:
+	_show_boot_screen("TATA MOBA\nMemulai aplikasi...")
+	call_deferred("_initialize_game")
+
+func _show_boot_screen(message: String) -> void:
+	boot_overlay = CanvasLayer.new()
+	boot_overlay.name = "BootDiagnosticLayer"
+	boot_overlay.layer = 100
+	add_child(boot_overlay)
+	var background := ColorRect.new()
+	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	background.color = Color(0.055, 0.10, 0.16, 1.0)
+	boot_overlay.add_child(background)
+	boot_status_label = Label.new()
+	boot_status_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	boot_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	boot_status_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	boot_status_label.add_theme_font_size_override("font_size", 28)
+	boot_status_label.add_theme_color_override("font_color", Color(0.92, 0.96, 1.0))
+	boot_status_label.text = message
+	background.add_child(boot_status_label)
+
+func _set_boot_stage(message: String) -> void:
+	if boot_status_label != null:
+		boot_status_label.text = "TATA MOBA\n" + message
+	await get_tree().process_frame
+
+func _initialize_game() -> void:
+	await _set_boot_stage("Menyiapkan arena...")
 	battlefield_root = Node3D.new()
 	battlefield_root.name = "DiagonalBattlefield"
 	battlefield_root.rotation_degrees.y = 45.0
 	add_child(battlefield_root)
-	# Bring up the camera and a visible HUD before creating gameplay objects.
-	# If a later scene object fails on a particular Android GPU, the app is not
-	# left looking like an empty black screen.
+	await _set_boot_stage("Menyiapkan kamera...")
 	_build_camera()
+	await _set_boot_stage("Menyiapkan antarmuka...")
 	_build_ui()
+	await _set_boot_stage("Membuat battlefield...")
 	_build_arena()
+	await _set_boot_stage("Memuat area jungle...")
 	_build_jungle_camps()
+	await _set_boot_stage("Membuat markas...")
 	_build_bases()
+	await _set_boot_stage("Menempatkan turret...")
 	_build_turrets()
+	await _set_boot_stage("Memunculkan hero...")
 	_spawn_teams()
+	await _set_boot_stage("Memunculkan minion...")
 	_spawn_wave()
+	await _set_boot_stage("Pertandingan siap!")
+	if boot_overlay != null:
+		boot_overlay.queue_free()
+		boot_overlay = null
 
 func _process(delta: float) -> void:
 	if game_over:
