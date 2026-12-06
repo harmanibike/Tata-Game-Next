@@ -141,7 +141,7 @@ func _build_arena() -> void:
 	# Dense jungle pockets, rocks and brush fill the spaces between routes.
 	for side in [-1.0, 1.0]:
 		for z in [-11.0, -5.0, 5.0, 11.0]:
-			var x := side * (7.0 + absf(z) * 0.28)
+			var x: float = float(side) * (7.0 + absf(float(z)) * 0.28)
 			_add_box("Jungle floor", Vector3(x, 0.14, z), Vector3(4.0, 0.10, 4.2), Color(0.10, 0.25, 0.13))
 			_add_box("Jungle bush", Vector3(x + side * 1.2, 0.62, z + 0.5), Vector3(2.3, 1.0, 2.0), Color(0.055, 0.20, 0.09))
 		for z in [-15.0, -8.0, 0.0, 8.0, 15.0]:
