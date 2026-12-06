@@ -389,56 +389,116 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	visual.name = "HumanoidVisual"
 	body.add_child(visual)
 
-	# Stylized low-poly humanoid: head, torso, shoulders, arms, legs and boots.
+	# Five original hero silhouettes: warrior, mage, guardian, ranger and assassin.
+	var accents := [
+		Color(0.92, 0.68, 0.22), Color(0.42, 0.78, 1.0),
+		Color(0.42, 0.88, 0.62), Color(0.92, 0.48, 0.25),
+		Color(0.76, 0.52, 0.96)
+	]
+	var accent: Color = accents[index % accents.size()]
 	var torso := CapsuleMesh.new()
-	torso.radius = 0.31
-	torso.height = 0.82
+	torso.radius = 0.31 if index != 2 else 0.37
+	torso.height = 0.82 if index != 2 else 0.92
 	_add_hero_part(visual, torso, Vector3(0, 0.12, 0), team_color)
-
 	var chest := BoxMesh.new()
-	chest.size = Vector3(0.43, 0.28, 0.13)
+	chest.size = Vector3(0.43, 0.28, 0.13) if index != 2 else Vector3(0.56, 0.34, 0.16)
 	_add_hero_part(visual, chest, Vector3(0, 0.22, -0.285), armor_color)
-
+	var chest_gem := SphereMesh.new()
+	chest_gem.radius = 0.105
+	chest_gem.height = 0.18
+	_add_hero_part(visual, chest_gem, Vector3(0, 0.23, -0.37), accent)
 	var head := SphereMesh.new()
 	head.radius = 0.235
 	head.height = 0.47
 	_add_hero_part(visual, head, Vector3(0, 0.76, 0), skin_color)
-
 	var helmet := SphereMesh.new()
-	helmet.radius = 0.25
-	helmet.height = 0.24
+	helmet.radius = 0.25 if index != 2 else 0.30
+	helmet.height = 0.24 if index != 2 else 0.34
 	_add_hero_part(visual, helmet, Vector3(0, 0.91, 0), team_color)
-
+	# Role-specific crest, hood or crown gives each hero a readable head shape.
+	if index == 0:
+		var crest := BoxMesh.new()
+		crest.size = Vector3(0.10, 0.42, 0.12)
+		_add_hero_part(visual, crest, Vector3(0, 1.17, 0), accent, Vector3(0, 0, -12))
+	elif index == 1:
+		var hood := SphereMesh.new()
+		hood.radius = 0.31
+		hood.height = 0.58
+		_add_hero_part(visual, hood, Vector3(0, 0.80, 0.04), accent)
+	elif index == 2:
+		var crown := BoxMesh.new()
+		crown.size = Vector3(0.48, 0.13, 0.36)
+		_add_hero_part(visual, crown, Vector3(0, 1.10, 0), accent)
+	elif index == 3:
+		var feather := BoxMesh.new()
+		feather.size = Vector3(0.12, 0.50, 0.10)
+		_add_hero_part(visual, feather, Vector3(0.17, 1.16, 0), accent, Vector3(0, 0, -24))
+	else:
+		var mask := BoxMesh.new()
+		mask.size = Vector3(0.34, 0.13, 0.12)
+		_add_hero_part(visual, mask, Vector3(0, 0.76, -0.22), accent)
 	var arm_mesh := CapsuleMesh.new()
-	arm_mesh.radius = 0.115
+	arm_mesh.radius = 0.115 if index != 2 else 0.15
 	arm_mesh.height = 0.66
 	var left_arm := _add_hero_part(visual, arm_mesh, Vector3(-0.40, 0.10, 0), team_color, Vector3(0, 0, 18))
 	var right_arm := _add_hero_part(visual, arm_mesh, Vector3(0.40, 0.10, 0), team_color, Vector3(0, 0, -18))
-
 	var leg_mesh := CapsuleMesh.new()
 	leg_mesh.radius = 0.145
 	leg_mesh.height = 0.72
 	var left_leg := _add_hero_part(visual, leg_mesh, Vector3(-0.18, -0.48, 0), armor_color)
 	var right_leg := _add_hero_part(visual, leg_mesh, Vector3(0.18, -0.48, 0), armor_color)
-
 	var boot_mesh := BoxMesh.new()
 	boot_mesh.size = Vector3(0.27, 0.16, 0.38)
 	_add_hero_part(visual, boot_mesh, Vector3(-0.18, -0.78, -0.07), armor_color)
 	_add_hero_part(visual, boot_mesh, Vector3(0.18, -0.78, -0.07), armor_color)
-
 	var shoulder_mesh := SphereMesh.new()
-	shoulder_mesh.radius = 0.18
-	shoulder_mesh.height = 0.30
-	_add_hero_part(visual, shoulder_mesh, Vector3(-0.40, 0.40, 0), team_color)
-	_add_hero_part(visual, shoulder_mesh, Vector3(0.40, 0.40, 0), team_color)
-
-	# A simple blade makes the hero silhouette easier to read from the MOBA camera.
-	var blade := BoxMesh.new()
-	blade.size = Vector3(0.075, 0.62, 0.09)
-	_add_hero_part(visual, blade, Vector3(0.57, 0.10, -0.02), Color(0.72, 0.82, 0.92), Vector3(0, 0, -22))
-	var hilt := BoxMesh.new()
-	hilt.size = Vector3(0.28, 0.075, 0.12)
-	_add_hero_part(visual, hilt, Vector3(0.56, -0.18, -0.02), Color(0.78, 0.58, 0.22), Vector3(0, 0, -22))
+	shoulder_mesh.radius = 0.18 if index != 2 else 0.27
+	shoulder_mesh.height = 0.30 if index != 2 else 0.42
+	_add_hero_part(visual, shoulder_mesh, Vector3(-0.40, 0.40, 0), accent if index == 2 else team_color)
+	_add_hero_part(visual, shoulder_mesh, Vector3(0.40, 0.40, 0), accent if index == 2 else team_color)
+	# Distinct equipment: sword, arcane staff, tower shield, bow-like frame, twin blades.
+	if index == 0:
+		var blade := BoxMesh.new()
+		blade.size = Vector3(0.075, 0.72, 0.09)
+		_add_hero_part(visual, blade, Vector3(0.57, 0.10, -0.02), Color(0.78, 0.88, 1.0), Vector3(0, 0, -22))
+		var hilt := BoxMesh.new()
+		hilt.size = Vector3(0.28, 0.075, 0.12)
+		_add_hero_part(visual, hilt, Vector3(0.56, -0.18, -0.02), accent, Vector3(0, 0, -22))
+	elif index == 1:
+		var staff := CylinderMesh.new()
+		staff.top_radius = 0.045
+		staff.bottom_radius = 0.065
+		staff.height = 1.35
+		_add_hero_part(visual, staff, Vector3(0.58, 0.12, 0), accent, Vector3(0, 0, -8))
+		var orb := SphereMesh.new()
+		orb.radius = 0.20
+		orb.height = 0.40
+		_add_hero_part(visual, orb, Vector3(0.68, 0.78, 0), Color(0.35, 0.78, 1.0))
+	elif index == 2:
+		var shield := BoxMesh.new()
+		shield.size = Vector3(0.18, 0.88, 0.62)
+		_add_hero_part(visual, shield, Vector3(-0.58, 0.08, -0.08), accent, Vector3(0, 0, 8))
+		var shield_mark := BoxMesh.new()
+		shield_mark.size = Vector3(0.05, 0.48, 0.08)
+		_add_hero_part(visual, shield_mark, Vector3(-0.69, 0.08, -0.12), Color(0.92, 0.91, 0.72))
+	elif index == 3:
+		var bow := TorusMesh.new()
+		bow.inner_radius = 0.32
+		bow.outer_radius = 0.39
+		_add_hero_part(visual, bow, Vector3(0.62, 0.18, 0), accent, Vector3(0, 0, 90))
+		var arrow := BoxMesh.new()
+		arrow.size = Vector3(0.045, 0.78, 0.045)
+		_add_hero_part(visual, arrow, Vector3(0.62, 0.18, -0.04), Color(0.90, 0.84, 0.66))
+	else:
+		var dagger := BoxMesh.new()
+		dagger.size = Vector3(0.07, 0.48, 0.08)
+		_add_hero_part(visual, dagger, Vector3(-0.53, 0.06, -0.02), accent, Vector3(0, 0, 20))
+		_add_hero_part(visual, dagger, Vector3(0.53, 0.06, -0.02), accent, Vector3(0, 0, -20))
+	# A short back mantle adds a unique outline without heavy polygon cost.
+	if index == 1 or index == 4:
+		var mantle := BoxMesh.new()
+		mantle.size = Vector3(0.58, 0.78, 0.12)
+		_add_hero_part(visual, mantle, Vector3(0, -0.02, 0.34), armor_color, Vector3(8, 0, 0))
 
 	var hp_fill := _create_unit_hp_bar(body, 1.72, 1.25)
 	var collider := CollisionShape3D.new()
