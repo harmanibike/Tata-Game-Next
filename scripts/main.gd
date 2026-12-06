@@ -138,8 +138,9 @@ func _build_arena() -> void:
 	for p in water:
 		p.y = 0.22
 	_add_lane_path("River water", water, 1.9, Color(0.045,0.40,0.62))
-	for bridge_pos in [Vector3(-4,0.34,-4), Vector3(0,0.34,0), Vector3(4,0.34,4)]:
-		_add_box("Stone bridge", bridge_pos, Vector3(5.8,0.22,3.4), Color(0.66,0.61,0.49))
+	for bridge_pos in [Vector3(-6,0.34,-6), Vector3(0,0.34,0), Vector3(6,0.34,6)]:
+		var bridge := _add_box("Stone bridge", bridge_pos, Vector3(5.8,0.22,3.4), Color(0.66,0.61,0.49))
+		bridge.rotation.y = PI / 4.0
 	# Lane-side brush and stone clusters create recognizable jungle corridors.
 	for side in [-1.0,1.0]:
 		for i in range(5):
@@ -158,7 +159,7 @@ func _build_arena() -> void:
 	for i in range(tree_positions.size()):
 		_add_jungle_tree(tree_positions[i], 0.85 + float(i % 3) * 0.16)
 	# Stone outcrops and rune markers make the lanes and river crossings readable.
-	for marker in [Vector3(-4,0.18,-4), Vector3(0,0.18,0), Vector3(4,0.18,4)]:
+	for marker in [Vector3(-6,0.18,-6), Vector3(0,0.18,0), Vector3(6,0.18,6)]:
 		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
 	# Team base platforms sit at opposite diagonal corners.
 	_add_cylinder("Blue base platform", Vector3(-15,0.20,15), 3.5, 0.38, Color(0.10,0.28,0.53))
@@ -215,13 +216,26 @@ func _add_base_gate(pos: Vector3, tint: Color) -> void:
 	_add_box("Base gate lintel", pos + Vector3(0, 1.72, 0), Vector3(4.8, 0.42, 0.62), tint)
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
-	# Three readable, non-crossing diagonal lanes. The outer routes stay
-	# separated from Mid through the jungle, then converge near the enemy base.
-	if lane_id == 0: # Gold lane: upper outer route
-		return [Vector3(-18,0.18,10),Vector3(-14,0.18,7),Vector3(-10,0.18,3),Vector3(-6,0.18,-1),Vector3(-2,0.18,-5),Vector3(3,0.18,-10),Vector3(9,0.18,-15),Vector3(18,0.18,-19)]
-	if lane_id == 2: # EXP lane: lower outer route
-		return [Vector3(-10,0.18,18),Vector3(-7,0.18,14),Vector3(-3,0.18,10),Vector3(1,0.18,6),Vector3(5,0.18,2),Vector3(10,0.18,-3),Vector3(15,0.18,-9),Vector3(19,0.18,-12)]
-	return [Vector3(-18,0.18,18),Vector3(-12,0.18,12),Vector3(-6,0.18,6),Vector3(0,0.18,0),Vector3(6,0.18,-6),Vector3(12,0.18,-12),Vector3(18,0.18,-18)]
+	# Three-lane MOBA layout: Mid is the direct diagonal route, while Gold
+	# and EXP bend around opposite outer jungle edges before reaching red base.
+	# All three routes cross the river at separate, matching bridge locations.
+	if lane_id == 0: # Gold Lane: outer route on the north-west side
+		return [
+			Vector3(-16,0.18,14), Vector3(-18,0.18,8), Vector3(-16,0.18,2),
+			Vector3(-12,0.18,-3), Vector3(-6,0.18,-6), Vector3(0,0.18,-9),
+			Vector3(7,0.18,-14), Vector3(14,0.18,-17)
+		]
+	if lane_id == 2: # EXP Lane: outer route on the south-east side
+		return [
+			Vector3(-14,0.18,17), Vector3(-8,0.18,18), Vector3(-2,0.18,16),
+			Vector3(3,0.18,11), Vector3(6,0.18,6), Vector3(9,0.18,0),
+			Vector3(14,0.18,-7), Vector3(17,0.18,-14)
+		]
+	return [ # Mid Lane: direct central route
+		Vector3(-18,0.18,18), Vector3(-12,0.18,12), Vector3(-6,0.18,6),
+		Vector3(0,0.18,0), Vector3(6,0.18,-6), Vector3(12,0.18,-12),
+		Vector3(18,0.18,-18)
+	]
 
 func _lane_point(lane_id: int, progress: float) -> Vector3:
 	var points := _lane_points(lane_id)
