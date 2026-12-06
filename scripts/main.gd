@@ -278,7 +278,9 @@ func _start_pinch_zoom() -> void:
 	var points: Array = active_touches.values()
 	if points.size() < 2:
 		return
-	pinch_start_distance = (points[0] as Vector2).distance_to(points[1] as Vector2)
+	var first_point: Vector2 = points[0]
+	var second_point: Vector2 = points[1]
+	pinch_start_distance = first_point.distance_to(second_point)
 	pinch_start_fov = battlefield_camera.fov
 
 func _update_pinch_zoom() -> void:
@@ -288,7 +290,9 @@ func _update_pinch_zoom() -> void:
 	var points: Array = active_touches.values()
 	if points.size() < 2:
 		return
-	var current_distance := (points[0] as Vector2).distance_to(points[1] as Vector2)
+	var first_point: Vector2 = points[0]
+	var second_point: Vector2 = points[1]
+	var current_distance := first_point.distance_to(second_point)
 	if current_distance <= 1.0:
 		return
 	# Spreading fingers narrows the field of view (zoom in); pinching widens it.
