@@ -25,25 +25,24 @@ jobs:
           test -f /root/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk
           test -f /root/.config/godot/editor_settings-4.4.tres
           test -f /root/debug.keystore
-          echo "Android SDK directories:"
+          cat /root/.config/godot/editor_settings-4.4.tres
           ls -la /usr/lib/android-sdk
-          echo "Installed build tools:"
-          ls -la /usr/lib/android-sdk/build-tools || true
-          echo "SDK manager:"
-          command -v sdkmanager || find /usr/lib/android-sdk -type f -name sdkmanager -print
 
       - name: Install required Android SDK packages
         env:
           HOME: /root
         run: |
-          SDKMANAGER="$(command -v sdkmanager || find /usr/lib/android-sdk -type f -name sdkmanager | head -n 1)"
-          if [ -n "$SDKMANAGER" ]; then
-            yes | "$SDKMANAGER" --licenses || true
-            "$SDKMANAGER" --install "platform-tools" "platforms;android-33" "build-tools;33.0.2"
-          else
-            echo "Android sdkmanager was not found in the build image."
+          SDKMANAGER="$(command -v sdkmanager || find /usr/lib/android-sdk /opt -type f -name sdkmanager 2>/dev/null | head -n 1)"
+          if [ -z "$SDKMANAGER" ]; then
+            echo "Android sdkmanager was not found."
             exit 1
           fi
+          yes | "$SDKMANAGER" --sdk_root=/usr/lib/android-sdk --licenses || true
+          "$SDKMANAGER" --sdk_root=/usr/lib/android-sdk --install "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          echo "SDK platforms:"
+          ls -la /usr/lib/android-sdk/platforms
+          echo "SDK build tools:"
+          ls -la /usr/lib/android-sdk/build-tools
 
       - name: Validate Godot project
         env:
