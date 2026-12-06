@@ -52,8 +52,18 @@ jobs:
         env:
           HOME: /root
         run: |
-          godot --headless --path . --editor --quit --verbose
-          godot --headless --path . --quit-after 8 --verbose
+          godot --headless --path . --editor --quit --verbose > /tmp/godot-editor-check.log 2>&1
+          cat /tmp/godot-editor-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script" /tmp/godot-editor-check.log; then
+            echo "Godot script validation failed."
+            exit 1
+          fi
+          godot --headless --path . --quit-after 8 --verbose > /tmp/godot-runtime-check.log 2>&1
+          cat /tmp/godot-runtime-check.log
+          if grep -E "SCRIPT ERROR|Parse Error|Failed to load script|ERROR:" /tmp/godot-runtime-check.log; then
+            echo "Godot runtime smoke test failed."
+            exit 1
+          fi
 
       - name: Export Android APK
         env:
