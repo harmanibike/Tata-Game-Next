@@ -820,7 +820,7 @@ func _update_heroes(delta: float) -> void:
 			var camera_forward := -battlefield_camera.global_transform.basis.z
 			camera_forward.y = 0.0
 			camera_forward = camera_forward.normalized()
-			var arena_move := camera_right * move.x + camera_forward * move.y
+			var arena_move := camera_right * move.x - camera_forward * move.y
 			if arena_move.length() > 0.001:
 				body.position += arena_move.normalized() * move.length() * 6.8 * delta
 			if attack_requested:
