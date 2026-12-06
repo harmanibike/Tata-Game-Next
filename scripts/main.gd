@@ -366,7 +366,11 @@ func _update_heroes(delta: float) -> void:
 					Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
 					Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
 				)
-			body.position += Vector3(move.x, 0, move.y) * 6.8 * delta
+			# Convert screen joystick axes into the rotated battlefield's local axes.
+			var arena_basis := battlefield_root.global_transform.basis
+			var arena_move := arena_basis * Vector3(move.x, 0.0, move.y)
+			arena_move.y = 0.0
+			body.position += arena_move.normalized() * move.length() * 6.8 * delta
 			if attack_requested:
 				_deal_attack(hero, 1.0)
 			if skill_requested and float(hero["skill_cd"]) <= 0.0:
