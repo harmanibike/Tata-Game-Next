@@ -9,6 +9,7 @@ const MINION_MAX_HP := 42.0
 var heroes: Array[Dictionary] = []
 var minions: Array[Dictionary] = []
 var turrets: Array[Dictionary] = []
+var structures: Array[Dictionary] = []
 var joystick_vector := Vector2.ZERO
 var joystick_touch := -1
 var attack_requested := false
@@ -56,8 +57,10 @@ func _build_arena() -> void:
 			_add_box("Bush", Vector3(x, 0.35, z), Vector3(2.4, 0.7, 2.4), Color(0.06, 0.22, 0.10))
 
 func _build_bases() -> void:
-	_add_cylinder("Blue Nexus", Vector3(-16, 0.8, 0), 1.6, 1.6, Color(0.10, 0.43, 1.0))
-	_add_cylinder("Red Nexus", Vector3(16, 0.8, 0), 1.6, 1.6, Color(1.0, 0.18, 0.12))
+	var blue_core := _add_cylinder("Blue Nexus", Vector3(-16, 0.8, 0), 1.6, 1.6, Color(0.10, 0.43, 1.0))
+	var red_core := _add_cylinder("Red Nexus", Vector3(16, 0.8, 0), 1.6, 1.6, Color(1.0, 0.18, 0.12))
+	structures.append({"node": blue_core, "team": BLUE, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Blue Nexus"})
+	structures.append({"node": red_core, "team": RED, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Red Nexus"})
 
 func _build_turrets() -> void:
 	_add_turret(Vector3(-9, 0, 0), BLUE)
@@ -324,13 +327,23 @@ func _nearest_target(origin: Vector3, own_team: int, include_minions: bool) -> D
 			if d < nearest_distance:
 				nearest_distance = d
 				nearest = {"kind": "minion", "node": minion["node"], "data": minion}
+	for structure in structures:
+		if int(structure["team"]) == own_team or float(structure["hp"]) <= 0.0:
+			continue
+		var d := origin.distance_to((structure["node"] as Node3D).position)
+		if d < nearest_distance:
+			nearest_distance = d
+			nearest = {"kind": "structure", "node": structure["node"], "data": structure}
 	return nearest
 
 func _apply_damage(target: Dictionary, amount: float) -> void:
 	var data: Dictionary = target["data"]
 	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
-	if float(data["hp"]) <= 0.0 and target["kind"] == "hero":
-		data["respawn"] = 6.0
+	if float(data["hp"]) <= 0.0:
+		if target["kind"] == "hero":
+			data["respawn"] = 6.0
+		elif target["kind"] == "structure":
+			(data["node"] as Node3D).visible = false
 
 func _spawn_wave() -> void:
 	for team in [BLUE, RED]:
@@ -366,7 +379,9 @@ func _update_minions(delta: float) -> void:
 
 func _add_turret(pos: Vector3, team: int) -> void:
 	var body := _add_cylinder("Turret", pos + Vector3(0, 1.1, 0), 0.72, 2.2, Color(0.28, 0.58, 1.0) if team == BLUE else Color(1.0, 0.32, 0.22))
-	turrets.append({"node": body, "team": team, "hp": 420.0, "cooldown": 0.0})
+	var turret_data := {"node": body, "team": team, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret"}
+	turrets.append(turret_data)
+	structures.append(turret_data)
 
 func _update_turrets(delta: float) -> void:
 	for turret in turrets:
@@ -383,17 +398,12 @@ func _update_turrets(delta: float) -> void:
 			turret["cooldown"] = 1.4
 
 func _check_match_end() -> void:
-	var blue_count := 0
-	var red_count := 0
-	for hero in heroes:
-		if float(hero["hp"]) > 0.0:
-			if int(hero["team"]) == BLUE:
-				blue_count += 1
-			else:
-				red_count += 1
-	if blue_count == 0 or red_count == 0:
+	for structure in structures:
+		if structure["kind"] != "nexus" or float(structure["hp"]) > 0.0:
+			continue
 		game_over = true
-		status_label.text = "TIM BIRU KALAH" if blue_count == 0 else "TIM BIRU MENANG"
+		status_label.text = "TIM BIRU KALAH" if int(structure["team"]) == BLUE else "TIM BIRU MENANG"
+		return
 
 func _update_ui() -> void:
 	var blue_alive := 0
@@ -408,7 +418,15 @@ func _update_ui() -> void:
 	player_hp_bar.value = float(player["hp"])
 	hud.text = "TATA MOBA 5v5   |   BIRU %d/5   MERAH %d/5   |   %02d:%02d" % [blue_alive, red_alive, int(match_seconds) / 60, int(match_seconds) % 60]
 	if not game_over:
-		status_label.text = "Joystick kiri: gerak  |  SERANG: basic attack  |  SKILL: serangan kuat"
+		var blue_core_hp := 0.0
+		var red_core_hp := 0.0
+		for structure in structures:
+			if structure["kind"] == "nexus":
+				if int(structure["team"]) == BLUE:
+					blue_core_hp = float(structure["hp"])
+				else:
+					red_core_hp = float(structure["hp"])
+		status_label.text = "Markas BIRU %.0f  |  MERAH %.0f   •   Joystick: gerak  •  SERANG / SKILL" % [blue_core_hp, red_core_hp]
 
 func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color) -> void:
 	var item := MeshInstance3D.new()
