@@ -37,8 +37,8 @@ var boot_status_label: Label
 var active_touches: Dictionary = {}
 var pinch_start_distance := 0.0
 var pinch_start_fov := 62.0
-const MIN_CAMERA_FOV := 42.0
-const MAX_CAMERA_FOV := 78.0
+const MIN_CAMERA_FOV := 38.0
+const MAX_CAMERA_FOV := 72.0
 
 func _ready() -> void:
 	_show_boot_screen("TATA MOBA\nMemulai aplikasi...")
@@ -119,20 +119,21 @@ func _build_arena() -> void:
 	_add_box("Stone arena rim", Vector3(0, 0.005, 0), Vector3(40.8, 0.16, 40.8), Color(0.24, 0.29, 0.24))
 	_add_box("Inner grass", Vector3(0, 0.105, 0), Vector3(39.8, 0.08, 39.8), Color(0.19, 0.39, 0.22))
 	# Three separate diagonal routes: Gold (lower), Mid and EXP (upper).
+	# Three parallel routes run diagonally between separate gates at each base.
 	var gold: Array[Vector3] = [
-		Vector3(-10,0.18,17), Vector3(-8,0.18,12), Vector3(-5,0.18,7),
-		Vector3(0,0.18,2), Vector3(5,0.18,-3), Vector3(10,0.18,-8),
-		Vector3(14,0.18,-12), Vector3(17,0.18,-10)
+		Vector3(-18,0.18,11), Vector3(-13,0.18,9), Vector3(-8,0.18,6),
+		Vector3(-3,0.18,2), Vector3(2,0.18,-3), Vector3(7,0.18,-7),
+		Vector3(12,0.18,-11), Vector3(18,0.18,-19)
 	]
 	var mid: Array[Vector3] = [
-		Vector3(-17,0.18,10), Vector3(-12,0.18,9), Vector3(-7,0.18,6),
-		Vector3(-2,0.18,2), Vector3(3,0.18,-3), Vector3(8,0.18,-8),
-		Vector3(13,0.18,-13), Vector3(17,0.18,-17)
+		Vector3(-18,0.18,18), Vector3(-12,0.18,12), Vector3(-6,0.18,6),
+		Vector3(0,0.18,0), Vector3(6,0.18,-6), Vector3(12,0.18,-12),
+		Vector3(18,0.18,-18)
 	]
 	var exp: Array[Vector3] = [
-		Vector3(-17,0.18,17), Vector3(-12,0.18,13), Vector3(-7,0.18,8),
-		Vector3(-2,0.18,3), Vector3(3,0.18,-2), Vector3(8,0.18,-7),
-		Vector3(12,0.18,-8), Vector3(17,0.18,-10)
+		Vector3(-11,0.18,18), Vector3(-9,0.18,13), Vector3(-6,0.18,8),
+		Vector3(-2,0.18,3), Vector3(3,0.18,-2), Vector3(8,0.18,-6),
+		Vector3(12,0.18,-9), Vector3(19,0.18,-12)
 	]
 	_add_lane_path("Gold Lane", gold, 4.8, Color(0.48,0.43,0.34))
 	_add_lane_path("Mid Lane", mid, 5.7, Color(0.55,0.50,0.40))
@@ -185,11 +186,11 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
-	if lane_id == 0: # Gold lane
-		return [Vector3(-10,0.45,17),Vector3(-8,0.45,12),Vector3(-5,0.45,7),Vector3(0,0.45,2),Vector3(5,0.45,-3),Vector3(10,0.45,-8),Vector3(14,0.45,-12),Vector3(17,0.45,-10)]
-	if lane_id == 2: # EXP lane
-		return [Vector3(-17,0.45,17),Vector3(-12,0.45,13),Vector3(-7,0.45,8),Vector3(-2,0.45,3),Vector3(3,0.45,-2),Vector3(8,0.45,-7),Vector3(12,0.45,-8),Vector3(17,0.45,-10)]
-	return [Vector3(-17,0.45,10),Vector3(-12,0.45,9),Vector3(-7,0.45,6),Vector3(-2,0.45,2),Vector3(3,0.45,-3),Vector3(8,0.45,-8),Vector3(13,0.45,-13),Vector3(17,0.45,-17)]
+	if lane_id == 0: # Gold lane: upper outer route
+		return [Vector3(-18,0.45,11),Vector3(-13,0.45,9),Vector3(-8,0.45,6),Vector3(-3,0.45,2),Vector3(2,0.45,-3),Vector3(7,0.45,-7),Vector3(12,0.45,-11),Vector3(18,0.45,-19)]
+	if lane_id == 2: # EXP lane: lower outer route
+		return [Vector3(-11,0.45,18),Vector3(-9,0.45,13),Vector3(-6,0.45,8),Vector3(-2,0.45,3),Vector3(3,0.45,-2),Vector3(8,0.45,-6),Vector3(12,0.45,-9),Vector3(19,0.45,-12)]
+	return [Vector3(-18,0.45,18),Vector3(-12,0.45,12),Vector3(-6,0.45,6),Vector3(0,0.45,0),Vector3(6,0.45,-6),Vector3(12,0.45,-12),Vector3(18,0.45,-18)]
 
 func _lane_point(lane_id: int, progress: float) -> Vector3:
 	var points := _lane_points(lane_id)
@@ -275,8 +276,8 @@ func _build_camera() -> void:
 	battlefield_root.add_child(light)
 	battlefield_camera = Camera3D.new()
 	battlefield_camera.name = "BattlefieldCamera"
-	battlefield_camera.position = Vector3(0,34,27)
-	battlefield_camera.fov = 61.0
+	battlefield_camera.position = Vector3(0,39,31)
+	battlefield_camera.fov = 55.0
 	add_child(battlefield_camera)
 	battlefield_camera.look_at(Vector3.ZERO,Vector3.UP)
 	battlefield_camera.make_current()
