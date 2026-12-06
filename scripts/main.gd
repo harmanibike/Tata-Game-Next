@@ -797,7 +797,9 @@ func _spawn_wave() -> void:
 	for team in [BLUE, RED]:
 		for lane_x in [-11.0, 0.0, 11.0]:
 			var direction := 1.0 if team == BLUE else -1.0
-			var lane_id := [-11.0, 0.0, 11.0].find(lane_x)\n\t\t\tvar progress := 0.025 if team == BLUE else 0.975\n\t\t\tvar spawn := _lane_point(lane_id, progress)
+			var lane_id := [-11.0, 0.0, 11.0].find(lane_x)
+			var progress := 0.025 if team == BLUE else 0.975
+			var spawn := _lane_point(lane_id, progress)
 			var body := Node3D.new()
 			body.position = spawn
 			var mesh := MeshInstance3D.new()
@@ -827,7 +829,8 @@ func _update_minions(delta: float) -> void:
 				_apply_damage(target, 7.0 if target["kind"] == "hero" else 5.0)
 				minion["cooldown"] = 1.25
 		else:
-			minion["progress"] = clampf(float(minion["progress"]) + float(minion["direction"]) * (1.25 / 42.0) * delta, 0.0, 1.0)\n\t\t\tbody.position = _lane_point(int(minion["lane_id"]), float(minion["progress"]))
+			minion["progress"] = clampf(float(minion["progress"]) + float(minion["direction"]) * (1.25 / 42.0) * delta, 0.0, 1.0)
+			body.position = _lane_point(int(minion["lane_id"]), float(minion["progress"]))
 	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
 
 func _add_turret(pos: Vector3, team: int) -> void:
