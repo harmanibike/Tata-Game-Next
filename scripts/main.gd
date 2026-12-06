@@ -223,7 +223,7 @@ func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
 func _add_base_gate(pos: Vector3, tint: Color) -> void:
 	var left_pillar := _add_cylinder("Base gate pillar", pos + Vector3(-2.15, 0.85, 0), 0.48, 1.7, tint)
 	var right_pillar := _add_cylinder("Base gate pillar", pos + Vector3(2.15, 0.85, 0), 0.48, 1.7, tint)
-	var lintel := _add_box("Base gate lintel", pos + Vector3(0, 1.72, 0), Vector3(4.8, 0.42, 0.62), tint)
+	_add_box("Base gate lintel", pos + Vector3(0, 1.72, 0), Vector3(4.8, 0.42, 0.62), tint)
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
 	# Three readable, non-crossing diagonal lanes. The outer routes stay
