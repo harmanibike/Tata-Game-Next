@@ -64,30 +64,30 @@ func _process(delta: float) -> void:
 
 func _build_arena() -> void:
 	_add_box("Grass", Vector3(0, -0.25, 0), Vector3(40, 0.5, 40), Color(0.12, 0.30, 0.17))
-	# Three clear parallel lanes: top / middle / bottom.
+	# Three parallel lanes run from the left base to the right base, like a classic MOBA layout.
 	for lane in [
-		{"name": "Top Lane - EXP", "z": -11.0, "width": 5.4},
-		{"name": "Middle Lane", "z": 0.0, "width": 7.0},
-		{"name": "Bottom Lane - Gold", "z": 11.0, "width": 5.4}
+		{"name": "Top Lane - EXP", "x": -11.0, "width": 5.4},
+		{"name": "Middle Lane", "x": 0.0, "width": 7.0},
+		{"name": "Bottom Lane - Gold", "x": 11.0, "width": 5.4}
 	]:
-		var lane_z: float = lane["z"]
+		var lane_x: float = lane["x"]
 		var lane_width: float = lane["width"]
-		_add_box(str(lane["name"]), Vector3(0, 0.015, lane_z), Vector3(40, 0.08, lane_width), Color(0.48, 0.43, 0.34))
-		_add_box(str(lane["name"]) + " center stones", Vector3(0, 0.062, lane_z), Vector3(38, 0.025, 0.16), Color(0.68, 0.59, 0.40))
+		_add_box(str(lane["name"]), Vector3(lane_x, 0.015, 0), Vector3(lane_width, 0.08, 40), Color(0.48, 0.43, 0.34))
+		_add_box(str(lane["name"]) + " center stones", Vector3(lane_x, 0.062, 0), Vector3(0.16, 0.025, 38), Color(0.68, 0.59, 0.40))
 	# Jungle corridors and brush separate the three lanes.
-	for z in [-5.5, 5.5]:
-		_add_box("Jungle corridor", Vector3(0, 0.0, z), Vector3(32, 0.06, 3.2), Color(0.16, 0.29, 0.15))
-	for x in [-14.0, -5.0, 5.0, 14.0]:
-		for z in [-7.0, 7.0]:
-			_add_box("Jungle brush", Vector3(x, 0.35, z), Vector3(3.2, 0.8, 2.6), Color(0.06, 0.22, 0.10))
+	for x in [-5.5, 5.5]:
+		_add_box("Jungle corridor", Vector3(x, 0.0, 0), Vector3(3.2, 0.06, 32), Color(0.16, 0.29, 0.15))
+	for z in [-14.0, -5.0, 5.0, 14.0]:
+		for x in [-7.0, 7.0]:
+			_add_box("Jungle brush", Vector3(x, 0.35, z), Vector3(2.6, 0.8, 3.2), Color(0.06, 0.22, 0.10))
 
 func _build_jungle_camps() -> void:
 	# Four neutral camps placed in the jungle between the three lanes.
 	var camp_positions := [
-		Vector3(-7.0, 0.0, -5.5),
-		Vector3(7.0, 0.0, 5.5),
-		Vector3(-7.0, 0.0, 5.5),
-		Vector3(7.0, 0.0, -5.5)
+		Vector3(-5.5, 0.0, -7.0),
+		Vector3(5.5, 0.0, 7.0),
+		Vector3(-5.5, 0.0, 7.0),
+		Vector3(5.5, 0.0, -7.0)
 	]
 	for i in range(camp_positions.size()):
 		var pos: Vector3 = camp_positions[i]
@@ -117,9 +117,9 @@ func _build_jungle_camps() -> void:
 		neutral_monsters.append({"node": monster, "hp": 120.0, "max_hp": 120.0, "kind": "neutral", "name": "Jungle Guardian"})
 
 func _build_bases() -> void:
-	# Place both nexuses at opposite diamond tips so all three lanes reach them.
-	var blue_core := _add_cylinder("Blue Nexus", Vector3(-17.0, 0.8, 0.0), 1.8, 1.6, Color(0.10, 0.43, 1.0))
-	var red_core := _add_cylinder("Red Nexus", Vector3(17.0, 0.8, 0.0), 1.8, 1.6, Color(1.0, 0.18, 0.12))
+	# Left and right diamond tips: blue base on the left, red base on the right.
+	var blue_core := _add_cylinder("Blue Nexus", Vector3(0.0, 0.8, -17.0), 1.8, 1.6, Color(0.10, 0.43, 1.0))
+	var red_core := _add_cylinder("Red Nexus", Vector3(0.0, 0.8, 17.0), 1.8, 1.6, Color(1.0, 0.18, 0.12))
 	var blue_data := {"node": blue_core, "team": BLUE, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Blue Nexus"}
 	var red_data := {"node": red_core, "team": RED, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Red Nexus"}
 	blue_data["hp_fill"] = _create_unit_hp_bar(blue_core, 1.55, 2.35)
@@ -130,9 +130,9 @@ func _build_bases() -> void:
 	structures.append(red_data)
 
 func _build_turrets() -> void:
-	for lane_z in [-11.0, 0.0, 11.0]:
-		_add_turret(Vector3(-10, 0, lane_z), BLUE)
-		_add_turret(Vector3(10, 0, lane_z), RED)
+	for lane_x in [-11.0, 0.0, 11.0]:
+		_add_turret(Vector3(lane_x, 0, -10), BLUE)
+		_add_turret(Vector3(lane_x, 0, 10), RED)
 
 func _build_camera() -> void:
 	var light := DirectionalLight3D.new()
@@ -264,9 +264,9 @@ func _on_skill_pressed() -> void:
 
 func _spawn_teams() -> void:
 	for i in range(HEROES_PER_TEAM):
-		var z := float(i - 2) * 2.0
-		_spawn_hero(BLUE, Vector3(-15.0, 0.9, z), i == 0, i)
-		_spawn_hero(RED, Vector3(15.0, 0.9, z), false, i)
+		var x := float(i - 2) * 2.0
+		_spawn_hero(BLUE, Vector3(x, 0.9, -15.0), i == 0, i)
+		_spawn_hero(RED, Vector3(x, 0.9, 15.0), false, i)
 
 func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void:
 	var body := CharacterBody3D.new()
@@ -547,9 +547,9 @@ func _apply_damage(target: Dictionary, amount: float) -> void:
 func _spawn_wave() -> void:
 	# One minion lane group on each of the three routes per wave.
 	for team in [BLUE, RED]:
-		for lane_z in [-11.0, 0.0, 11.0]:
+		for lane_x in [-11.0, 0.0, 11.0]:
 			var direction := 1.0 if team == BLUE else -1.0
-			var spawn := Vector3(-18.0 if team == BLUE else 18.0, 0.45, lane_z)
+			var spawn := Vector3(lane_x, 0.45, -18.0 if team == BLUE else 18.0)
 			var body := Node3D.new()
 			body.position = spawn
 			var mesh := MeshInstance3D.new()
@@ -579,7 +579,7 @@ func _update_minions(delta: float) -> void:
 				_apply_damage(target, 7.0 if target["kind"] == "hero" else 5.0)
 				minion["cooldown"] = 1.25
 		else:
-			body.position.x += float(minion["direction"]) * 1.25 * delta
+			body.position.z += float(minion["direction"]) * 1.25 * delta
 	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
 
 func _add_turret(pos: Vector3, team: int) -> void:
