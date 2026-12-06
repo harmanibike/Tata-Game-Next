@@ -51,7 +51,9 @@ jobs:
       - name: Validate Godot project
         env:
           HOME: /root
-        run: godot --headless --path . --editor --quit --verbose
+        run: |
+          godot --headless --path . --editor --quit --verbose
+          godot --headless --path . --quit-after 8 --verbose
 
       - name: Export Android APK
         env:
