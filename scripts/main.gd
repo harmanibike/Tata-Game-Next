@@ -13,7 +13,10 @@ var neutral_monsters: Array[Dictionary] = []
 var turrets: Array[Dictionary] = []
 var structures: Array[Dictionary] = []
 var joystick_vector := Vector2.ZERO
+var joystick_smoothed := Vector2.ZERO
 var joystick_touch := -1
+var joystick_knob: Panel
+var joystick_center := Vector2(83.0, 83.0)
 var attack_requested := false
 var skill_requested := false
 var match_seconds := 0.0
@@ -44,6 +47,9 @@ func _process(delta: float) -> void:
 	if game_over:
 		return
 	match_seconds += delta
+	joystick_smoothed = joystick_smoothed.lerp(joystick_vector, 1.0 - exp(-delta * 15.0))
+	if joystick_knob != null:
+		joystick_knob.position = joystick_center - joystick_knob.size * 0.5 + joystick_smoothed * 38.0
 	wave_timer -= delta
 	if wave_timer <= 0.0:
 		_spawn_wave()
@@ -160,12 +166,40 @@ func _build_ui() -> void:
 	joystick_area.size = Vector2(166, 166)
 	joystick_area.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(joystick_area)
-	var pad := ColorRect.new()
+	var pad := Panel.new()
 	pad.position = Vector2(8, 8)
 	pad.size = Vector2(150, 150)
-	pad.color = Color(0.08, 0.12, 0.16, 0.45)
+	var pad_style := StyleBoxFlat.new()
+	pad_style.bg_color = Color(0.07, 0.12, 0.17, 0.48)
+	pad_style.corner_radius_top_left = 75
+	pad_style.corner_radius_top_right = 75
+	pad_style.corner_radius_bottom_left = 75
+	pad_style.corner_radius_bottom_right = 75
+	pad_style.border_width_left = 2
+	pad_style.border_width_top = 2
+	pad_style.border_width_right = 2
+	pad_style.border_width_bottom = 2
+	pad_style.border_color = Color(0.72, 0.84, 0.95, 0.45)
+	pad.add_theme_stylebox_override("panel", pad_style)
 	pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	joystick_area.add_child(pad)
+	joystick_knob = Panel.new()
+	joystick_knob.size = Vector2(50, 50)
+	joystick_knob.position = joystick_center - joystick_knob.size * 0.5
+	var knob_style := StyleBoxFlat.new()
+	knob_style.bg_color = Color(0.76, 0.86, 0.96, 0.88)
+	knob_style.corner_radius_top_left = 25
+	knob_style.corner_radius_top_right = 25
+	knob_style.corner_radius_bottom_left = 25
+	knob_style.corner_radius_bottom_right = 25
+	knob_style.border_width_left = 2
+	knob_style.border_width_top = 2
+	knob_style.border_width_right = 2
+	knob_style.border_width_bottom = 2
+	knob_style.border_color = Color(1.0, 1.0, 1.0, 0.8)
+	joystick_knob.add_theme_stylebox_override("panel", knob_style)
+	joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	joystick_area.add_child(joystick_knob)
 
 	attack_button = _make_action_button(layer, "SERANG", Vector2(-120, -112), Color(0.72, 0.18, 0.12))
 	attack_button.pressed.connect(_on_attack_pressed)
@@ -203,9 +237,15 @@ func _input(event: InputEvent) -> void:
 
 func _update_joystick(screen_position: Vector2) -> void:
 	var center := joystick_area.get_global_rect().get_center()
-	joystick_vector = (screen_position - center) / 64.0
-	if joystick_vector.length() > 1.0:
-		joystick_vector = joystick_vector.normalized()
+	var offset := (screen_position - center) / 58.0
+	if offset.length() > 1.0:
+		offset = offset.normalized()
+	# Soft inner dead zone prevents accidental drift; remaining range stays gradual.
+	var strength := offset.length()
+	if strength < 0.10:
+		joystick_vector = Vector2.ZERO
+	else:
+		joystick_vector = offset.normalized() * ((strength - 0.10) / 0.90)
 
 func _on_attack_pressed() -> void:
 	attack_requested = true
@@ -320,13 +360,13 @@ func _update_heroes(delta: float) -> void:
 		var body: Node3D = hero["node"]
 		var previous_position := body.position
 		if bool(hero["player"]):
-			var move := joystick_vector
+			var move := joystick_smoothed
 			if move.length() < 0.05:
 				move = Vector2(
 					Input.get_action_strength("ui_right") - Input.get_action_strength("ui_left"),
 					Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
 				)
-			body.position += Vector3(move.x, 0, move.y) * 6.0 * delta
+			body.position += Vector3(move.x, 0, move.y) * 6.8 * delta
 			if attack_requested:
 				_deal_attack(hero, 1.0)
 			if skill_requested and float(hero["skill_cd"]) <= 0.0:
