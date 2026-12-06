@@ -367,7 +367,7 @@ func _update_heroes(delta: float) -> void:
 					Input.get_action_strength("ui_down") - Input.get_action_strength("ui_up")
 				)
 			# Convert screen joystick axes into the rotated battlefield's local axes.
-			var arena_basis := battlefield_root.global_transform.basis
+			var arena_basis := battlefield_root.global_transform.basis.inverse()
 			var arena_move := arena_basis * Vector3(move.x, 0.0, move.y)
 			arena_move.y = 0.0
 			body.position += arena_move.normalized() * move.length() * 6.8 * delta
