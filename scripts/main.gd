@@ -19,6 +19,8 @@ var joystick_knob: Panel
 var joystick_center := Vector2(83.0, 83.0)
 var attack_requested := false
 var skill_requested := false
+var ultimate_requested := false
+var ultimate_button: Button
 var match_seconds := 0.0
 var wave_timer := 4.0
 var hud: Label
@@ -283,6 +285,8 @@ func _build_ui() -> void:
 	attack_button.pressed.connect(_on_attack_pressed)
 	skill_button = _make_action_button(layer, "SKILL", Vector2(-230, -74), Color(0.16, 0.38, 0.82))
 	skill_button.pressed.connect(_on_skill_pressed)
+	ultimate_button = _make_action_button(layer, "ULTI", Vector2(-340, -112), Color(0.55, 0.24, 0.78))
+	ultimate_button.pressed.connect(_on_ultimate_pressed)
 
 func _make_action_button(parent: Node, caption: String, offset: Vector2, tint: Color) -> Button:
 	var button := Button.new()
@@ -370,6 +374,9 @@ func _on_attack_pressed() -> void:
 
 func _on_skill_pressed() -> void:
 	skill_requested = true
+
+func _on_ultimate_pressed() -> void:
+	ultimate_requested = true
 
 func _spawn_teams() -> void:
 	for i in range(HEROES_PER_TEAM):
@@ -510,7 +517,7 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	battlefield_root.add_child(body)
 	heroes.append({
 		"node": body, "team": team, "player": is_player, "index": index,
-		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0,
+		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
 		"respawn": 0.0, "spawn": spawn,
 		"left_arm": left_arm, "right_arm": right_arm,
 		"left_leg": left_leg, "right_leg": right_leg,
@@ -531,6 +538,7 @@ func _update_heroes(delta: float) -> void:
 	for hero in heroes:
 		hero["cooldown"] = maxf(0.0, float(hero["cooldown"]) - delta)
 		hero["skill_cd"] = maxf(0.0, float(hero["skill_cd"]) - delta)
+		hero["ultimate_cd"] = maxf(0.0, float(hero["ultimate_cd"]) - delta)
 		if float(hero["hp"]) <= 0.0:
 			hero["respawn"] = float(hero["respawn"]) - delta
 			if float(hero["respawn"]) <= 0.0:
@@ -554,8 +562,11 @@ func _update_heroes(delta: float) -> void:
 			if attack_requested:
 				_deal_attack(hero, 1.0)
 			if skill_requested and float(hero["skill_cd"]) <= 0.0:
-				_deal_attack(hero, 2.2)
+				_cast_hero_ability(hero, false)
 				hero["skill_cd"] = 7.0
+			if ultimate_requested and float(hero["ultimate_cd"]) <= 0.0:
+				_cast_hero_ability(hero, true)
+				hero["ultimate_cd"] = 35.0
 		else:
 			_ai_hero(hero, delta)
 		body.position.x = clampf(body.position.x, -19.0, 19.0)
@@ -563,6 +574,7 @@ func _update_heroes(delta: float) -> void:
 		_animate_hero(hero, delta, body.position.distance_to(previous_position) > 0.01)
 	attack_requested = false
 	skill_requested = false
+	ultimate_requested = false
 
 
 func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
@@ -592,9 +604,76 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 	var distance := direction.length()
 	if distance > 2.6:
 		body.position += direction.normalized() * 2.8 * delta
-	elif float(hero["cooldown"]) <= 0.0:
-		_apply_damage(target, 14.0 if target["kind"] == "hero" else 17.0)
-		hero["cooldown"] = 0.9
+	else:
+		if float(hero["skill_cd"]) <= 0.0 and distance <= (8.5 if int(hero["index"]) == 3 else 5.5):
+			_cast_hero_ability(hero, false)
+			hero["skill_cd"] = 8.0
+		if float(hero["ultimate_cd"]) <= 0.0 and distance <= 5.5:
+			_cast_hero_ability(hero, true)
+			hero["ultimate_cd"] = 40.0
+		if float(hero["cooldown"]) <= 0.0:
+			_apply_damage(target, 14.0 if target["kind"] == "hero" else 17.0)
+			hero["cooldown"] = 0.9
+
+
+func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> void:
+	var body: Node3D = hero["node"]
+	var team := int(hero["team"])
+	var role := int(hero["index"])
+	var target := _nearest_unit_target(body.position, team)
+	if target.is_empty():
+		target = _nearest_target(body.position, team, true)
+	if target.is_empty():
+		return
+	var target_node: Node3D = target["node"]
+	var distance := body.global_position.distance_to(target_node.global_position)
+	var power := 1.0
+	var reach := 5.5
+	var radius := 0.0
+	match role:
+		0: # Warrior: heavy close-range cleave.
+			power = 2.5 if not ultimate else 4.0
+			reach = 5.5 if not ultimate else 6.5
+			radius = 2.2 if ultimate else 0.0
+		1: # Mage: ranged arcane burst and larger ultimate blast.
+			power = 1.8 if not ultimate else 3.0
+			reach = 8.0 if not ultimate else 10.0
+			radius = 3.2 if not ultimate else 5.0
+		2: # Guardian: restore some health, then shock nearby enemies.
+			if not ultimate:
+				hero["hp"] = minf(HERO_MAX_HP, float(hero["hp"]) + 32.0)
+				power = 1.5
+				reach = 5.0
+				radius = 2.5
+			else:
+				power = 2.8
+				reach = 6.0
+				radius = 5.0
+		3: # Ranger: long-range piercing shot.
+			power = 2.0 if not ultimate else 4.2
+			reach = 10.0 if not ultimate else 14.0
+		4: # Assassin: high single-target burst.
+			power = 2.8 if not ultimate else 4.8
+			reach = 6.0 if not ultimate else 7.0
+	if distance > reach:
+		return
+	if radius > 0.0:
+		var targets: Array[Dictionary] = []
+		for enemy in heroes:
+			if int(enemy["team"]) != team and float(enemy["hp"]) > 0.0:
+				if (enemy["node"] as Node3D).global_position.distance_to(target_node.global_position) <= radius:
+					targets.append({"kind": "hero", "node": enemy["node"], "data": enemy})
+		for enemy_minion in minions:
+			if int(enemy_minion["team"]) != team and float(enemy_minion["hp"]) > 0.0:
+				if (enemy_minion["node"] as Node3D).global_position.distance_to(target_node.global_position) <= radius:
+					targets.append({"kind": "minion", "node": enemy_minion["node"], "data": enemy_minion})
+		if targets.is_empty():
+			targets.append(target)
+		for hit in targets:
+			_apply_damage(hit, (34.0 if hit["kind"] == "hero" else 38.0) * power)
+	else:
+		_apply_damage(target, (34.0 if target["kind"] == "hero" else 38.0) * power)
+
 
 func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 	if float(hero["cooldown"]) > 0.0 and multiplier < 2.0:
