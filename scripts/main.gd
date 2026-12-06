@@ -1091,7 +1091,7 @@ func _update_ui() -> void:
 					red_core_hp = float(structure["hp"])
 		status_label.text = "Markas BIRU %.0f  |  MERAH %.0f   •   Joystick: gerak  •  SERANG / SKILL" % [blue_core_hp, red_core_hp]
 
-func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color) -> void:
+func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color) -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	item.name = label
 	var mesh := BoxMesh.new()
@@ -1100,6 +1100,7 @@ func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color) -> 
 	item.position = pos
 	item.material_override = _material(tint)
 	battlefield_root.add_child(item)
+	return item
 
 func _add_cylinder(label: String, pos: Vector3, radius: float, height: float, tint: Color) -> Node3D:
 	var item := MeshInstance3D.new()
