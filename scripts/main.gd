@@ -157,9 +157,25 @@ func _build_arena() -> void:
 			var p := Vector3(side * (5.5 + float(i % 2) * 2.0), 0.16, -13.0 + float(i) * 6.0)
 			_add_box("Jungle brush patch", p, Vector3(3.0,0.10,2.4), Color(0.075,0.22,0.11))
 			_add_cylinder("Jungle boulder", p + Vector3(side*1.8,0.42,1.0), 0.62, 0.82, Color(0.34,0.37,0.30))
+	# Dense but lightweight tree clusters frame the jungle and outer edges.
+	var tree_positions: Array[Vector3] = [
+		Vector3(-17,0.0,5), Vector3(-15,0.0,1), Vector3(-13,0.0,-4),
+		Vector3(-8,0.0,-16), Vector3(-3,0.0,-17), Vector3(4,0.0,-16),
+		Vector3(17,0.0,-5), Vector3(15,0.0,-1), Vector3(13,0.0,4),
+		Vector3(8,0.0,16), Vector3(3,0.0,17), Vector3(-4,0.0,16),
+		Vector3(-11,0.0,-12), Vector3(11,0.0,-12),
+		Vector3(-11,0.0,12), Vector3(11,0.0,12)
+	]
+	for i in range(tree_positions.size()):
+		_add_jungle_tree(tree_positions[i], 0.85 + float(i % 3) * 0.16)
+	# Stone outcrops and rune markers make the lanes and river crossings readable.
+	for marker in [Vector3(-9,0.18,-8), Vector3(0,0.18,0), Vector3(9,0.18,8)]:
+		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
 	# Team base platforms sit at opposite diagonal corners.
 	_add_cylinder("Blue base platform", Vector3(-15,0.20,15), 3.5, 0.38, Color(0.10,0.28,0.53))
 	_add_cylinder("Red base platform", Vector3(15,0.20,-15), 3.5, 0.38, Color(0.52,0.18,0.14))
+	_add_base_gate(Vector3(-15,0.45,15), Color(0.18,0.52,0.95))
+	_add_base_gate(Vector3(15,0.45,-15), Color(0.95,0.30,0.20))
 
 func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
 	for i in range(points.size() - 1):
@@ -184,6 +200,30 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 		center_line.material_override = _material(Color(0.72, 0.65, 0.48))
 		battlefield_root.add_child(center_line)
 
+
+func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.20 * scale_factor
+	trunk_mesh.bottom_radius = 0.34 * scale_factor
+	trunk_mesh.height = 1.45 * scale_factor
+	trunk.mesh = trunk_mesh
+	trunk.position = pos + Vector3(0, 0.72 * scale_factor, 0)
+	trunk.material_override = _material(Color(0.25, 0.17, 0.10))
+	battlefield_root.add_child(trunk)
+	var crown := MeshInstance3D.new()
+	var crown_mesh := SphereMesh.new()
+	crown_mesh.radius = 1.05 * scale_factor
+	crown_mesh.height = 1.65 * scale_factor
+	crown.mesh = crown_mesh
+	crown.position = pos + Vector3(0, 1.72 * scale_factor, 0)
+	crown.material_override = _material(Color(0.10, 0.29, 0.13) if int(pos.x + pos.z) % 2 == 0 else Color(0.14, 0.36, 0.17))
+	battlefield_root.add_child(crown)
+
+func _add_base_gate(pos: Vector3, tint: Color) -> void:
+	var left_pillar := _add_cylinder("Base gate pillar", pos + Vector3(-2.15, 0.85, 0), 0.48, 1.7, tint)
+	var right_pillar := _add_cylinder("Base gate pillar", pos + Vector3(2.15, 0.85, 0), 0.48, 1.7, tint)
+	var lintel := _add_box("Base gate lintel", pos + Vector3(0, 1.72, 0), Vector3(4.8, 0.42, 0.62), tint)
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
 	if lane_id == 0: # Gold lane: upper outer route
