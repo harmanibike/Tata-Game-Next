@@ -206,14 +206,14 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	var arm_mesh := CapsuleMesh.new()
 	arm_mesh.radius = 0.115
 	arm_mesh.height = 0.66
-	_add_hero_part(visual, arm_mesh, Vector3(-0.40, 0.10, 0), team_color, Vector3(0, 0, 18))
-	_add_hero_part(visual, arm_mesh, Vector3(0.40, 0.10, 0), team_color, Vector3(0, 0, -18))
+	var left_arm := _add_hero_part(visual, arm_mesh, Vector3(-0.40, 0.10, 0), team_color, Vector3(0, 0, 18))
+	var right_arm := _add_hero_part(visual, arm_mesh, Vector3(0.40, 0.10, 0), team_color, Vector3(0, 0, -18))
 
 	var leg_mesh := CapsuleMesh.new()
 	leg_mesh.radius = 0.145
 	leg_mesh.height = 0.72
-	_add_hero_part(visual, leg_mesh, Vector3(-0.18, -0.48, 0), armor_color)
-	_add_hero_part(visual, leg_mesh, Vector3(0.18, -0.48, 0), armor_color)
+	var left_leg := _add_hero_part(visual, leg_mesh, Vector3(-0.18, -0.48, 0), armor_color)
+	var right_leg := _add_hero_part(visual, leg_mesh, Vector3(0.18, -0.48, 0), armor_color)
 
 	var boot_mesh := BoxMesh.new()
 	boot_mesh.size = Vector3(0.27, 0.16, 0.38)
@@ -244,16 +244,20 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	heroes.append({
 		"node": body, "team": team, "player": is_player, "index": index,
 		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0,
-		"respawn": 0.0, "spawn": spawn
+		"respawn": 0.0, "spawn": spawn,
+		"left_arm": left_arm, "right_arm": right_arm,
+		"left_leg": left_leg, "right_leg": right_leg,
+		"walk_phase": randf_range(0.0, TAU)
 	})
 
-func _add_hero_part(parent: Node3D, mesh: Mesh, pos: Vector3, tint: Color, rotation_deg: Vector3 = Vector3.ZERO) -> void:
+func _add_hero_part(parent: Node3D, mesh: Mesh, pos: Vector3, tint: Color, rotation_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
 	var part := MeshInstance3D.new()
 	part.mesh = mesh
 	part.position = pos
 	part.rotation_degrees = rotation_deg
 	part.material_override = _material(tint)
 	parent.add_child(part)
+	return part
 
 func _update_heroes(delta: float) -> void:
 	for hero in heroes:
@@ -266,6 +270,7 @@ func _update_heroes(delta: float) -> void:
 				(hero["node"] as Node3D).position = hero["spawn"]
 			continue
 		var body: Node3D = hero["node"]
+		var previous_position := body.position
 		if bool(hero["player"]):
 			var move := joystick_vector
 			if move.length() < 0.05:
@@ -283,8 +288,23 @@ func _update_heroes(delta: float) -> void:
 			_ai_hero(hero, delta)
 		body.position.x = clampf(body.position.x, -16.8, 16.8)
 		body.position.z = clampf(body.position.z, -10.5, 10.5)
+		_animate_hero(hero, delta, body.position.distance_to(previous_position) > 0.01)
 	attack_requested = false
 	skill_requested = false
+
+
+func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
+	var phase := match_seconds * 9.0 + float(hero["walk_phase"])
+	var swing := sin(phase) * 0.58 if moving else 0.0
+	var arm_swing := swing * 0.72
+	var left_arm: Node3D = hero["left_arm"]
+	var right_arm: Node3D = hero["right_arm"]
+	var left_leg: Node3D = hero["left_leg"]
+	var right_leg: Node3D = hero["right_leg"]
+	left_leg.rotation.z = lerp_angle(left_leg.rotation.z, swing, delta * 12.0)
+	right_leg.rotation.z = lerp_angle(right_leg.rotation.z, -swing, delta * 12.0)
+	left_arm.rotation.z = lerp_angle(left_arm.rotation.z, deg_to_rad(18.0) - arm_swing, delta * 12.0)
+	right_arm.rotation.z = lerp_angle(right_arm.rotation.z, deg_to_rad(-18.0) + arm_swing, delta * 12.0)
 
 func _ai_hero(hero: Dictionary, delta: float) -> void:
 	var body: Node3D = hero["node"]
