@@ -62,7 +62,7 @@ func _show_boot_screen(message: String) -> void:
 	boot_status_label.text = message
 	background.add_child(boot_status_label)
 
-func _set_boot_stage(message: String) -> void:
+func _set_boot_stage(message: String):
 	if boot_status_label != null:
 		boot_status_label.text = "TATA MOBA\n" + message
 	await get_tree().process_frame
