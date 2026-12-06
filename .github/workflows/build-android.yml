@@ -19,12 +19,31 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Check Android export tools
+        env:
+          HOME: /root
         run: |
           test -f /root/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk
           test -f /root/.config/godot/editor_settings-4.4.tres
           test -f /root/debug.keystore
-          ls -la /root/.local/share/godot/export_templates/4.4.1.stable
-          grep -E 'android|java|keystore' /root/.config/godot/editor_settings-4.4.tres || true
+          echo "Android SDK directories:"
+          ls -la /usr/lib/android-sdk
+          echo "Installed build tools:"
+          ls -la /usr/lib/android-sdk/build-tools || true
+          echo "SDK manager:"
+          command -v sdkmanager || find /usr/lib/android-sdk -type f -name sdkmanager -print
+
+      - name: Install required Android SDK packages
+        env:
+          HOME: /root
+        run: |
+          SDKMANAGER="$(command -v sdkmanager || find /usr/lib/android-sdk -type f -name sdkmanager | head -n 1)"
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses || true
+            "$SDKMANAGER" --install "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          else
+            echo "Android sdkmanager was not found in the build image."
+            exit 1
+          fi
 
       - name: Validate Godot project
         env:
@@ -37,6 +56,7 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --path . --export-debug "Android" build/TataGame-MOBA.apk --verbose
+          test -s build/TataGame-MOBA.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
