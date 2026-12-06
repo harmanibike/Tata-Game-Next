@@ -37,9 +37,9 @@ jobs:
             exit 1
           fi
           yes | "$SDKMANAGER" --sdk_root=/usr/lib/android-sdk --licenses || true
-          "$SDKMANAGER" --sdk_root=/usr/lib/android-sdk --install "platform-tools" "platforms;android-35" "build-tools;35.0.1" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
-          test -d /usr/lib/android-sdk/platforms/android-35
-          test -x /usr/lib/android-sdk/build-tools/35.0.1/aapt
+          "$SDKMANAGER" --sdk_root=/usr/lib/android-sdk --install "platform-tools" "platforms;android-33" "build-tools;33.0.2" "ndk;23.2.8568313" "cmake;3.10.2.4988404"
+          test -d /usr/lib/android-sdk/platforms/android-33
+          test -x /usr/lib/android-sdk/build-tools/33.0.2/aapt
           ls -la /usr/lib/android-sdk/platforms
           ls -la /usr/lib/android-sdk/build-tools
           ls -la /usr/lib/android-sdk/ndk
