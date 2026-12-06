@@ -53,7 +53,7 @@ const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
 const CAMERA_PAN_SPEED := 0.035
 const CAMERA_PAN_LIMIT := 13.0
-const MIN_CAMERA_FOV := 38.0
+const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
 
 func _ready() -> void:
