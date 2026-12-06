@@ -74,6 +74,13 @@ func _build_arena() -> void:
 		var lane_width: float = lane["width"]
 		_add_box(str(lane["name"]), Vector3(lane_x, 0.015, 0), Vector3(lane_width, 0.08, 40), Color(0.48, 0.43, 0.34))
 		_add_box(str(lane["name"]) + " center stones", Vector3(lane_x, 0.062, 0), Vector3(0.16, 0.025, 38), Color(0.68, 0.59, 0.40))
+	# A shallow central river crosses all three lanes, with a stone bridge on each route.
+	_add_box("Central river bed", Vector3(0, -0.035, 0), Vector3(38, 0.045, 2.8), Color(0.10, 0.20, 0.23))
+	_add_box("Central river water", Vector3(0, 0.005, 0), Vector3(37.5, 0.035, 2.45), Color(0.08, 0.42, 0.58))
+	for bridge_x in [-11.0, 0.0, 11.0]:
+		var bridge_width := 5.8 if bridge_x != 0.0 else 7.4
+		_add_box("Stone bridge", Vector3(bridge_x, 0.105, 0), Vector3(bridge_width, 0.18, 3.35), Color(0.58, 0.55, 0.48))
+		_add_box("Bridge center seam", Vector3(bridge_x, 0.202, 0), Vector3(0.12, 0.025, 3.1), Color(0.78, 0.72, 0.58))
 	# Jungle corridors and brush separate the three lanes.
 	for x in [-5.5, 5.5]:
 		_add_box("Jungle corridor", Vector3(x, 0.0, 0), Vector3(3.2, 0.06, 32), Color(0.16, 0.29, 0.15))
