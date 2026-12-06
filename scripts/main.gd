@@ -308,8 +308,8 @@ func _build_bases() -> void:
 func _build_turrets() -> void:
 	# Two defensive lines per route, placed along the actual curved lane geometry.
 	for lane_id in range(3):
-		_add_turret(_lane_point(lane_id, 0.30), BLUE)
-		_add_turret(_lane_point(lane_id, 0.70), RED)
+		_add_turret(_lane_point(lane_id, 0.30), BLUE, lane_id)
+		_add_turret(_lane_point(lane_id, 0.70), RED, lane_id)
 
 
 func _build_camera() -> void:
@@ -1013,24 +1013,54 @@ func _update_minions(delta: float) -> void:
 			(minion["node"] as Node3D).queue_free()
 			continue
 		minion["cooldown"] = maxf(0.0, float(minion["cooldown"]) - delta)
-		var body: Node3D = minion["node"]
-		# Minions engage enemy heroes/minions first, then advance toward enemy structures.
-		var target := _nearest_unit_target(body.position, int(minion["team"]))
+		var body := minion["node"] as Node3D
+		var team := int(minion["team"])
+		var lane_id := int(minion["lane_id"])
+		var progress := float(minion["progress"])
+		# Minions only fight enemy minions on their own lane. They never chase
+		# heroes or neutral jungle monsters away from the marked lane path.
+		var target := _nearest_lane_enemy_minion(body.global_position, team, lane_id)
 		if target.is_empty():
-			target = _nearest_target(body.position, int(minion["team"]), true)
-		var attack_range := 2.0 if not target.is_empty() and target["kind"] == "hero" else 1.8
-		if not target.is_empty() and body.position.distance_to((target["node"] as Node3D).position) < attack_range:
+			target = _lane_push_target(team, lane_id)
+		var attack_range := 2.1
+		if not target.is_empty() and body.global_position.distance_to((target["node"] as Node3D).global_position) <= attack_range:
 			if float(minion["cooldown"]) <= 0.0:
-				_apply_damage(target, 7.0 if target["kind"] == "hero" else 5.0)
-				minion["cooldown"] = 1.25
+				_apply_damage(target, 8.0 if target["kind"] == "minion" else 12.0)
+				minion["cooldown"] = 1.15
 		else:
-			minion["progress"] = clampf(float(minion["progress"]) + float(minion["direction"]) * (1.25 / 42.0) * delta, 0.0, 1.0)
-			body.position = _lane_point(int(minion["lane_id"]), float(minion["progress"]))
+			# Advance only along this minion's Gold / Mid / EXP spline.
+			var next_progress := clampf(progress + float(minion["direction"]) * (1.25 / 42.0) * delta, 0.0, 1.0)
+			minion["progress"] = next_progress
+			body.global_position = _lane_point(lane_id, next_progress)
 	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
 
-func _add_turret(pos: Vector3, team: int) -> void:
+func _nearest_lane_enemy_minion(origin: Vector3, own_team: int, lane_id: int) -> Dictionary:
+	var nearest: Dictionary = {}
+	var nearest_distance := 2.1
+	for enemy_minion in minions:
+		if int(enemy_minion["team"]) == own_team or int(enemy_minion["lane_id"]) != lane_id or float(enemy_minion["hp"]) <= 0.0:
+			continue
+		var enemy_node := enemy_minion["node"] as Node3D
+		var distance := origin.distance_to(enemy_node.global_position)
+		if distance < nearest_distance:
+			nearest_distance = distance
+			nearest = {"kind": "minion", "node": enemy_node, "data": enemy_minion}
+	return nearest
+
+func _lane_push_target(own_team: int, lane_id: int) -> Dictionary:
+	# Each lane must destroy its defending turret before it can damage the Nexus.
+	# Blue attacks the RED turret at 70% lane progress; RED attacks BLUE at 30%.
+	for turret in turrets:
+		if int(turret["team"]) != own_team and int(turret["lane_id"]) == lane_id and float(turret["hp"]) > 0.0:
+			return {"kind": "structure", "node": turret["node"], "data": turret}
+	for structure in structures:
+		if structure["kind"] == "nexus" and int(structure["team"]) != own_team and float(structure["hp"]) > 0.0:
+			return {"kind": "structure", "node": structure["node"], "data": structure}
+	return {}
+
+func _add_turret(pos: Vector3, team: int, lane_id: int) -> void:
 	var body := _add_cylinder("Turret", pos + Vector3(0, 1.1, 0), 0.72, 2.2, Color(0.28, 0.58, 1.0) if team == BLUE else Color(1.0, 0.32, 0.22))
-	var turret_data := {"node": body, "team": team, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret"}
+	var turret_data := {"node": body, "team": team, "lane_id": lane_id, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret"}
 	turret_data["hp_fill"] = _create_unit_hp_bar(body, 1.45, 1.35)
 	turret_data["hp_bar_width"] = 1.35
 	turrets.append(turret_data)
@@ -1044,9 +1074,19 @@ func _update_turrets(delta: float) -> void:
 			continue
 		if float(turret["cooldown"]) > 0.0:
 			continue
-		var body: Node3D = turret["node"]
-		var target := _nearest_target(body.position, int(turret["team"]), true)
-		if not target.is_empty() and body.position.distance_to((target["node"] as Node3D).position) < 7.0:
+		var body := turret["node"] as Node3D
+		# Turrets defend their own lane and prioritize approaching enemy minions.
+		var target: Dictionary = {}
+		var nearest_distance := 7.0
+		for enemy_minion in minions:
+			if int(enemy_minion["team"]) == int(turret["team"]) or int(enemy_minion["lane_id"]) != int(turret["lane_id"]) or float(enemy_minion["hp"]) <= 0.0:
+				continue
+			var enemy_node := enemy_minion["node"] as Node3D
+			var distance := body.global_position.distance_to(enemy_node.global_position)
+			if distance < nearest_distance:
+				nearest_distance = distance
+				target = {"kind": "minion", "node": enemy_node, "data": enemy_minion}
+		if not target.is_empty():
 			_apply_damage(target, 16.0)
 			turret["cooldown"] = 1.4
 
