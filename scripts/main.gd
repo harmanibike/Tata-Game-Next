@@ -57,6 +57,7 @@ func _process(delta: float) -> void:
 	_update_heroes(delta)
 	_update_minions(delta)
 	_update_turrets(delta)
+	_update_unit_health_bars()
 	_check_match_end()
 	_update_ui()
 
@@ -323,6 +324,7 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	hilt.size = Vector3(0.28, 0.075, 0.12)
 	_add_hero_part(visual, hilt, Vector3(0.56, -0.18, -0.02), Color(0.78, 0.58, 0.22), Vector3(0, 0, -22))
 
+	var hp_fill := _create_unit_hp_bar(body, 1.72, 1.25)
 	var collider := CollisionShape3D.new()
 	var shape := CapsuleShape3D.new()
 	shape.radius = 0.42
@@ -336,6 +338,7 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 		"respawn": 0.0, "spawn": spawn,
 		"left_arm": left_arm, "right_arm": right_arm,
 		"left_leg": left_leg, "right_leg": right_leg,
+		"hp_fill": hp_fill, "hp_bar_width": 1.25,
 		"walk_phase": randf_range(0.0, TAU)
 	})
 
@@ -488,6 +491,41 @@ func _nearest_target(origin: Vector3, own_team: int, include_minions: bool) -> D
 			nearest = {"kind": "structure", "node": structure["node"], "data": structure}
 	return nearest
 
+func _create_unit_hp_bar(parent: Node3D, height: float, width: float) -> MeshInstance3D:
+	var holder := Node3D.new()
+	holder.position = Vector3(0.0, height, 0.0)
+	parent.add_child(holder)
+	var background := MeshInstance3D.new()
+	var back_mesh := BoxMesh.new()
+	back_mesh.size = Vector3(width, 0.085, 0.055)
+	background.mesh = back_mesh
+	background.material_override = _material(Color(0.035, 0.035, 0.04))
+	holder.add_child(background)
+	var fill := MeshInstance3D.new()
+	var fill_mesh := BoxMesh.new()
+	fill_mesh.size = Vector3(width - 0.035, 0.052, 0.065)
+	fill.mesh = fill_mesh
+	fill.position.z = -0.012
+	fill.material_override = _material(Color(0.18, 0.88, 0.30))
+	holder.add_child(fill)
+	fill.set_meta("full_width", width - 0.035)
+	return fill
+
+func _update_unit_health_bars() -> void:
+	for unit in heroes + minions:
+		if not unit.has("hp_fill"):
+			continue
+		var fill: MeshInstance3D = unit["hp_fill"]
+		var width := float(unit["hp_bar_width"])
+		var max_hp := HERO_MAX_HP if unit.has("player") else MINION_MAX_HP
+		var ratio := clampf(float(unit["hp"]) / max_hp, 0.0, 1.0)
+		fill.scale.x = ratio
+		fill.position.x = -(width - 0.035) * (1.0 - ratio) * 0.5
+		fill.visible = ratio > 0.0
+		var material := fill.material_override as StandardMaterial3D
+		if material != null:
+			material.albedo_color = Color(0.18, 0.88, 0.30) if ratio > 0.55 else (Color(1.0, 0.72, 0.12) if ratio > 0.25 else Color(1.0, 0.16, 0.12))
+
 func _apply_damage(target: Dictionary, amount: float) -> void:
 	var data: Dictionary = target["data"]
 	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
@@ -511,8 +549,9 @@ func _spawn_wave() -> void:
 			mesh.mesh = box
 			mesh.material_override = _material(Color(0.22, 0.62, 1.0) if team == BLUE else Color(1.0, 0.42, 0.28))
 			body.add_child(mesh)
+			var hp_fill := _create_unit_hp_bar(body, 0.78, 0.72)
 			battlefield_root.add_child(body)
-			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "direction": direction, "cooldown": 0.0})
+			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "hp_fill": hp_fill, "hp_bar_width": 0.72, "direction": direction, "cooldown": 0.0})
 
 func _update_minions(delta: float) -> void:
 	for minion in minions:
