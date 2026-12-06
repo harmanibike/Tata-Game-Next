@@ -29,6 +29,12 @@ var attack_button: Button
 var skill_button: Button
 var game_over := false
 var result_overlay: Control
+var battlefield_camera: Camera3D
+var active_touches: Dictionary = {}
+var pinch_start_distance := 0.0
+var pinch_start_fov := 62.0
+const MIN_CAMERA_FOV := 42.0
+const MAX_CAMERA_FOV := 78.0
 
 func _ready() -> void:
 	battlefield_root = Node3D.new()
@@ -146,12 +152,13 @@ func _build_camera() -> void:
 	light.rotation_degrees = Vector3(-55, -25, 0)
 	light.light_energy = 1.15
 	battlefield_root.add_child(light)
-	var camera := Camera3D.new()
-	camera.position = Vector3(0, 39, 36)
-	camera.rotation_degrees = Vector3(-52, 0, 0)
-	camera.current = true
-	camera.fov = 62
-	add_child(camera)
+	battlefield_camera = Camera3D.new()
+	battlefield_camera.name = "BattlefieldCamera"
+	battlefield_camera.position = Vector3(0, 39, 36)
+	battlefield_camera.rotation_degrees = Vector3(-52, 0, 0)
+	battlefield_camera.current = true
+	battlefield_camera.fov = 62
+	add_child(battlefield_camera)
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -239,17 +246,53 @@ func _make_action_button(parent: Node, caption: String, offset: Vector2, tint: C
 func _input(event: InputEvent) -> void:
 	if event is InputEventScreenTouch:
 		var touch := event as InputEventScreenTouch
-		if joystick_area.get_global_rect().has_point(touch.position):
-			if touch.pressed:
+		if touch.pressed:
+			active_touches[touch.index] = touch.position
+			if active_touches.size() == 2:
+				_start_pinch_zoom()
+			if joystick_area.get_global_rect().has_point(touch.position) and joystick_touch == -1:
 				joystick_touch = touch.index
 				_update_joystick(touch.position)
-			elif touch.index == joystick_touch:
+		else:
+			active_touches.erase(touch.index)
+			if touch.index == joystick_touch:
 				joystick_touch = -1
 				joystick_vector = Vector2.ZERO
+			if active_touches.size() < 2:
+				pinch_start_distance = 0.0
 	elif event is InputEventScreenDrag:
 		var drag := event as InputEventScreenDrag
-		if drag.index == joystick_touch:
+		active_touches[drag.index] = drag.position
+		if active_touches.size() >= 2:
+			_update_pinch_zoom()
+		elif drag.index == joystick_touch:
 			_update_joystick(drag.position)
+	elif event is InputEventMouseButton and battlefield_camera != null:
+		var mouse_button := event as InputEventMouseButton
+		if mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP:
+			battlefield_camera.fov = maxf(MIN_CAMERA_FOV, battlefield_camera.fov - 3.0)
+		elif mouse_button.pressed and mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			battlefield_camera.fov = minf(MAX_CAMERA_FOV, battlefield_camera.fov + 3.0)
+
+func _start_pinch_zoom() -> void:
+	var points: Array = active_touches.values()
+	if points.size() < 2:
+		return
+	pinch_start_distance = (points[0] as Vector2).distance_to(points[1] as Vector2)
+	pinch_start_fov = battlefield_camera.fov
+
+func _update_pinch_zoom() -> void:
+	if pinch_start_distance <= 0.0:
+		_start_pinch_zoom()
+		return
+	var points: Array = active_touches.values()
+	if points.size() < 2:
+		return
+	var current_distance := (points[0] as Vector2).distance_to(points[1] as Vector2)
+	if current_distance <= 1.0:
+		return
+	# Spreading fingers narrows the field of view (zoom in); pinching widens it.
+	battlefield_camera.fov = clampf(pinch_start_fov * pinch_start_distance / current_distance, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
 
 func _update_joystick(screen_position: Vector2) -> void:
 	var center := joystick_area.get_global_rect().get_center()
