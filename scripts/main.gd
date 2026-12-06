@@ -28,6 +28,7 @@ var joystick_area: Control
 var attack_button: Button
 var skill_button: Button
 var game_over := false
+var result_overlay: Control
 
 func _ready() -> void:
 	battlefield_root = Node3D.new()
@@ -608,8 +609,71 @@ func _check_match_end() -> void:
 		if structure["kind"] != "nexus" or float(structure["hp"]) > 0.0:
 			continue
 		game_over = true
-		status_label.text = "TIM BIRU KALAH" if int(structure["team"]) == BLUE else "TIM BIRU MENANG"
+		var player_won := int(structure["team"]) == RED
+		_show_match_result(player_won)
 		return
+
+func _show_match_result(player_won: bool) -> void:
+	if result_overlay != null:
+		return
+	result_overlay = Control.new()
+	result_overlay.name = "MatchResultOverlay"
+	result_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	result_overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	var dim := ColorRect.new()
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.color = Color(0.015, 0.025, 0.045, 0.82)
+	result_overlay.add_child(dim)
+	var panel := PanelContainer.new()
+	panel.anchor_left = 0.5
+	panel.anchor_top = 0.5
+	panel.anchor_right = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = -210.0
+	panel.offset_top = -105.0
+	panel.offset_right = 210.0
+	panel.offset_bottom = 105.0
+	var panel_style := StyleBoxFlat.new()
+	panel_style.bg_color = Color(0.055, 0.085, 0.12, 0.98)
+	panel_style.border_width_left = 3
+	panel_style.border_width_top = 3
+	panel_style.border_width_right = 3
+	panel_style.border_width_bottom = 3
+	panel_style.border_color = Color(0.95, 0.72, 0.20) if player_won else Color(0.82, 0.20, 0.18)
+	panel_style.corner_radius_top_left = 18
+	panel_style.corner_radius_top_right = 18
+	panel_style.corner_radius_bottom_left = 18
+	panel_style.corner_radius_bottom_right = 18
+	panel.add_theme_stylebox_override("panel", panel_style)
+	var content := VBoxContainer.new()
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation", 14)
+	panel.add_child(content)
+	var title := Label.new()
+	title.text = "MENANG!" if player_won else "KALAH!"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 48)
+	title.add_theme_color_override("font_color", Color(1.0, 0.82, 0.24) if player_won else Color(1.0, 0.30, 0.25))
+	content.add_child(title)
+	var detail := Label.new()
+	detail.text = "Markas lawan berhasil dihancurkan" if player_won else "Markas tim biru telah dihancurkan"
+	detail.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	detail.add_theme_font_size_override("font_size", 17)
+	detail.add_theme_color_override("font_color", Color(0.9, 0.94, 1.0))
+	content.add_child(detail)
+	var hint := Label.new()
+	hint.text = "PERTANDINGAN SELESAI"
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.62, 0.72, 0.82))
+	content.add_child(hint)
+	var layer := get_node_or_null("MatchResultLayer") as CanvasLayer
+	if layer == null:
+		layer = CanvasLayer.new()
+		layer.name = "MatchResultLayer"
+		layer.layer = 20
+		add_child(layer)
+	layer.add_child(result_overlay)
 
 func _update_ui() -> void:
 	var blue_alive := 0
