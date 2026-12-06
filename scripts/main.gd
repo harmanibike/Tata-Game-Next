@@ -51,8 +51,8 @@ var camera_pan_mouse := false
 const CAMERA_FOLLOW_OFFSET := Vector3(25.0, 44.0, 25.0)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
-const CAMERA_PAN_SPEED := 0.035
-const CAMERA_PAN_LIMIT := 13.0
+const CAMERA_PAN_SPEED := 0.045
+const CAMERA_PAN_LIMIT := 20.0
 const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
 
@@ -528,6 +528,10 @@ func _input(event: InputEvent) -> void:
 			if joystick_touch == -1 and touch.position.x < get_viewport().get_visible_rect().size.x * 0.62 and not _is_action_control_at(touch.position):
 				joystick_touch = touch.index
 				_begin_floating_joystick(touch.position)
+			elif camera_pan_touch == -1 and not _is_action_control_at(touch.position):
+				# Drag on the open right side of the battlefield to inspect cropped areas.
+				camera_pan_touch = touch.index
+				camera_pan_last = touch.position
 			if active_touches.size() == 2:
 				_start_pinch_zoom()
 		else:
@@ -537,6 +541,8 @@ func _input(event: InputEvent) -> void:
 				joystick_vector = Vector2.ZERO
 				if joystick_area != null:
 					joystick_area.visible = false
+			if touch.index == camera_pan_touch:
+				camera_pan_touch = -1
 			if active_touches.size() < 2:
 				pinch_start_distance = 0.0
 	elif event is InputEventScreenDrag:
@@ -544,6 +550,9 @@ func _input(event: InputEvent) -> void:
 		active_touches[drag.index] = drag.position
 		if drag.index == joystick_touch:
 			_update_joystick(drag.position)
+		elif drag.index == camera_pan_touch and active_touches.size() < 2:
+			_pan_camera(drag.position - camera_pan_last)
+			camera_pan_last = drag.position
 		if active_touches.size() >= 2:
 			_update_pinch_zoom()
 	elif event is InputEventMouseButton and battlefield_camera != null:
@@ -594,6 +603,10 @@ func _pan_camera(screen_delta: Vector2) -> void:
 		pan_2d = pan_2d.normalized() * CAMERA_PAN_LIMIT
 		camera_pan_offset.x = pan_2d.x
 		camera_pan_offset.z = pan_2d.y
+	# Translate the camera and its look-at target together: the arena itself
+	# stays intact, so every cropped edge reveals the adjoining part when dragged.
+	battlefield_camera.position = CAMERA_FOLLOW_OFFSET + camera_pan_offset
+	battlefield_camera.look_at(camera_pan_offset, Vector3.UP)
 
 func _update_camera_follow(_delta: float) -> void:
 	# Fixed battlefield camera: never track the player or AI heroes.
