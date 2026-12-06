@@ -138,7 +138,7 @@ func _build_arena() -> void:
 	for p in water:
 		p.y = 0.22
 	_add_lane_path("River water", water, 1.9, Color(0.045,0.40,0.62))
-	for bridge_pos in [Vector3(-9,0.34,-8), Vector3(0,0.34,0), Vector3(9,0.34,9)]:
+	for bridge_pos in [Vector3(-4,0.34,-4), Vector3(0,0.34,0), Vector3(4,0.34,4)]:
 		_add_box("Stone bridge", bridge_pos, Vector3(5.8,0.22,3.4), Color(0.66,0.61,0.49))
 	# Lane-side brush and stone clusters create recognizable jungle corridors.
 	for side in [-1.0,1.0]:
@@ -158,7 +158,7 @@ func _build_arena() -> void:
 	for i in range(tree_positions.size()):
 		_add_jungle_tree(tree_positions[i], 0.85 + float(i % 3) * 0.16)
 	# Stone outcrops and rune markers make the lanes and river crossings readable.
-	for marker in [Vector3(-9,0.18,-8), Vector3(0,0.18,0), Vector3(9,0.18,8)]:
+	for marker in [Vector3(-4,0.18,-4), Vector3(0,0.18,0), Vector3(4,0.18,4)]:
 		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
 	# Team base platforms sit at opposite diagonal corners.
 	_add_cylinder("Blue base platform", Vector3(-15,0.20,15), 3.5, 0.38, Color(0.10,0.28,0.53))
