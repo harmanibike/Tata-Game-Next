@@ -32,7 +32,7 @@ var game_over := false
 func _ready() -> void:
 	battlefield_root = Node3D.new()
 	battlefield_root.name = "DiagonalBattlefield"
-	battlefield_root.rotation_degrees.y = 35.0
+	battlefield_root.rotation_degrees.y = 45.0
 	add_child(battlefield_root)
 	_build_arena()
 	_build_jungle_camps()
@@ -61,7 +61,7 @@ func _process(delta: float) -> void:
 	_update_ui()
 
 func _build_arena() -> void:
-	_add_box("Grass", Vector3(0, -0.25, 0), Vector3(48, 0.5, 36), Color(0.12, 0.30, 0.17))
+	_add_box("Grass", Vector3(0, -0.25, 0), Vector3(40, 0.5, 40), Color(0.12, 0.30, 0.17))
 	# Three clear parallel lanes: top / middle / bottom.
 	for lane in [
 		{"name": "Top Lane - EXP", "z": -11.0, "width": 5.4},
@@ -70,11 +70,11 @@ func _build_arena() -> void:
 	]:
 		var lane_z: float = lane["z"]
 		var lane_width: float = lane["width"]
-		_add_box(str(lane["name"]), Vector3(0, 0.015, lane_z), Vector3(48, 0.08, lane_width), Color(0.48, 0.43, 0.34))
-		_add_box(str(lane["name"]) + " center stones", Vector3(0, 0.062, lane_z), Vector3(46, 0.025, 0.16), Color(0.68, 0.59, 0.40))
+		_add_box(str(lane["name"]), Vector3(0, 0.015, lane_z), Vector3(40, 0.08, lane_width), Color(0.48, 0.43, 0.34))
+		_add_box(str(lane["name"]) + " center stones", Vector3(0, 0.062, lane_z), Vector3(38, 0.025, 0.16), Color(0.68, 0.59, 0.40))
 	# Jungle corridors and brush separate the three lanes.
 	for z in [-5.5, 5.5]:
-		_add_box("Jungle corridor", Vector3(0, 0.0, z), Vector3(40, 0.06, 3.2), Color(0.16, 0.29, 0.15))
+		_add_box("Jungle corridor", Vector3(0, 0.0, z), Vector3(32, 0.06, 3.2), Color(0.16, 0.29, 0.15))
 	for x in [-14.0, -5.0, 5.0, 14.0]:
 		for z in [-7.0, 7.0]:
 			_add_box("Jungle brush", Vector3(x, 0.35, z), Vector3(3.2, 0.8, 2.6), Color(0.06, 0.22, 0.10))
@@ -115,15 +115,15 @@ func _build_jungle_camps() -> void:
 		neutral_monsters.append({"node": monster, "hp": 120.0, "max_hp": 120.0, "kind": "neutral", "name": "Jungle Guardian"})
 
 func _build_bases() -> void:
-	var blue_core := _add_cylinder("Blue Nexus", Vector3(-21, 0.8, 0), 1.6, 1.6, Color(0.10, 0.43, 1.0))
-	var red_core := _add_cylinder("Red Nexus", Vector3(21, 0.8, 0), 1.6, 1.6, Color(1.0, 0.18, 0.12))
+	var blue_core := _add_cylinder("Blue Nexus", Vector3(-16, 0.8, -16), 1.6, 1.6, Color(0.10, 0.43, 1.0))
+	var red_core := _add_cylinder("Red Nexus", Vector3(16, 0.8, 16), 1.6, 1.6, Color(1.0, 0.18, 0.12))
 	structures.append({"node": blue_core, "team": BLUE, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Blue Nexus"})
 	structures.append({"node": red_core, "team": RED, "hp": 900.0, "max_hp": 900.0, "kind": "nexus", "name": "Red Nexus"})
 
 func _build_turrets() -> void:
 	for lane_z in [-11.0, 0.0, 11.0]:
-		_add_turret(Vector3(-12, 0, lane_z), BLUE)
-		_add_turret(Vector3(12, 0, lane_z), RED)
+		_add_turret(Vector3(-10, 0, lane_z), BLUE)
+		_add_turret(Vector3(10, 0, lane_z), RED)
 
 func _build_camera() -> void:
 	var light := DirectionalLight3D.new()
@@ -131,10 +131,10 @@ func _build_camera() -> void:
 	light.light_energy = 1.15
 	battlefield_root.add_child(light)
 	var camera := Camera3D.new()
-	camera.position = Vector3(0, 39, 37)
+	camera.position = Vector3(0, 45, 43)
 	camera.rotation_degrees = Vector3(-52, 0, 0)
 	camera.current = true
-	camera.fov = 62
+	camera.fov = 66
 	add_child(camera)
 
 func _build_ui() -> void:
@@ -374,8 +374,8 @@ func _update_heroes(delta: float) -> void:
 				hero["skill_cd"] = 7.0
 		else:
 			_ai_hero(hero, delta)
-		body.position.x = clampf(body.position.x, -23.0, 23.0)
-		body.position.z = clampf(body.position.z, -16.0, 16.0)
+		body.position.x = clampf(body.position.x, -19.0, 19.0)
+		body.position.z = clampf(body.position.z, -19.0, 19.0)
 		_animate_hero(hero, delta, body.position.distance_to(previous_position) > 0.01)
 	attack_requested = false
 	skill_requested = false
