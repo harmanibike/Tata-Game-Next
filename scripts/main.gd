@@ -341,21 +341,19 @@ func _build_arena() -> void:
 		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
 	# Low perimeter outcrops make the battlefield feel like a bounded arena island.
 	# Gaps remain clear beside the outer lanes so minions and heroes are never obstructed.
-	# Natural arena perimeter: cracked stone ramparts, exposed roots and framing trees.
+	# Organic perimeter ramparts: irregular stone clusters replace the old rectangular blocks.
+	# Small gaps and layered stones create a broken natural silhouette while preserving the arena boundary look.
 	for side in [-1.0, 1.0]:
 		for edge_index in range(5):
 			var edge_offset := -15.0 + float(edge_index) * 7.5
-			var side_wall := _add_box("Cracked outer arena stone wall", Vector3(side * 20.35, 0.24, edge_offset), Vector3(0.92, 0.62, 5.1), Color(0.25, 0.30, 0.29))
-			side_wall.material_override = _stone_surface_material()
-			var side_moss := _add_box("Moss on perimeter stone", Vector3(side * 20.35, 0.565, edge_offset), Vector3(0.98, 0.07, 4.2), Color(0.20, 0.38, 0.23))
-			side_moss.material_override = _forest_grass_material()
-			var end_wall := _add_box("Cracked outer arena stone wall", Vector3(edge_offset, 0.24, side * 20.35), Vector3(5.1, 0.62, 0.92), Color(0.25, 0.30, 0.29))
-			end_wall.material_override = _stone_surface_material()
-			var end_moss := _add_box("Moss on perimeter stone", Vector3(edge_offset, 0.565, side * 20.35), Vector3(4.2, 0.07, 0.98), Color(0.20, 0.38, 0.23))
-			end_moss.material_override = _forest_grass_material()
+			for stone_index in range(4):
+				var along := (float(stone_index) - 1.5) * 1.12
+				var stone_height := 0.42 + float((edge_index + stone_index) % 3) * 0.13
+				_add_perimeter_stone(Vector3(side * (20.15 + float(stone_index % 2) * 0.18), 0.18 + stone_height * 0.34, edge_offset + along), Vector3(0.72 + float(stone_index % 2) * 0.18, stone_height, 0.78 + float((edge_index + stone_index) % 2) * 0.22), edge_index * 11 + stone_index)
+				_add_perimeter_stone(Vector3(edge_offset + along, 0.18 + stone_height * 0.30, side * (20.15 + float((stone_index + 1) % 2) * 0.18)), Vector3(0.78 + float(stone_index % 2) * 0.18, stone_height * 0.88, 0.72 + float((edge_index + stone_index) % 2) * 0.22), edge_index * 17 + stone_index)
 			if edge_index % 2 == 0:
-				_add_perimeter_root(Vector3(side * 19.65, 0.13, edge_offset - 1.1), Vector3(side * 18.9, 0.13, edge_offset - 2.0), 0.16)
-				_add_perimeter_root(Vector3(edge_offset - 1.0, 0.13, side * 19.65), Vector3(edge_offset - 2.0, 0.13, side * 18.9), 0.14)
+				_add_perimeter_root(Vector3(side * 19.8, 0.16, edge_offset - 1.1), Vector3(side * 18.9, 0.13, edge_offset - 2.0), 0.18)
+				_add_perimeter_root(Vector3(edge_offset - 1.0, 0.16, side * 19.8), Vector3(edge_offset - 2.0, 0.13, side * 18.9), 0.16)
 	# Trees grow along the outside rim, framing the battlefield without closing lane gates.
 	for side in [-1.0, 1.0]:
 		for tree_offset in [-13.0, -6.5, 6.5, 13.0]:
@@ -692,70 +690,105 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 				battlefield_root.add_child(bank)
 
 
+func _organic_sphere_mesh(roughness: float, seed_value: int) -> ArrayMesh:
+	var source := SphereMesh.new()
+	source.radial_segments = 12
+	source.rings = 7
+	source.radius = 1.0
+	source.height = 2.0
+	var arrays: Array = source.get_mesh_arrays()
+	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for vertex_index in indices:
+		var point: Vector3 = vertices[vertex_index]
+		var wave := sin(point.x * 8.7 + float(seed_value)) * cos(point.z * 7.3 - float(seed_value) * 0.7)
+		var secondary := sin(point.y * 11.0 + point.x * 4.0 + float(seed_value) * 1.3)
+		point *= 1.0 + (wave * 0.65 + secondary * 0.35) * roughness
+		surface.add_vertex(point)
+	surface.generate_normals()
+	return surface.commit()
+
+func _add_perimeter_stone(pos: Vector3, stone_scale: Vector3, seed_value: int) -> void:
+	var stone := MeshInstance3D.new()
+	stone.name = "Irregular mossy perimeter boulder"
+	stone.mesh = _organic_sphere_mesh(0.17, seed_value)
+	stone.position = pos
+	stone.scale = stone_scale
+	stone.rotation = Vector3(float(seed_value % 5) * 0.025, float(seed_value % 7) * 0.31, float(seed_value % 3) * 0.035)
+	stone.material_override = _stone_surface_material()
+	battlefield_root.add_child(stone)
+	if seed_value % 3 == 0:
+		var moss := MeshInstance3D.new()
+		moss.name = "Moss patch on perimeter boulder"
+		moss.mesh = _organic_sphere_mesh(0.09, seed_value + 31)
+		moss.position = pos + Vector3(0.0, stone_scale.y * 0.48, 0.0)
+		moss.scale = Vector3(stone_scale.x * 0.72, stone_scale.y * 0.12, stone_scale.z * 0.62)
+		moss.material_override = _forest_grass_material()
+		battlefield_root.add_child(moss)
+
 func _add_perimeter_root(start_pos: Vector3, end_pos: Vector3, thickness: float) -> void:
-	var midpoint := (start_pos + end_pos) * 0.5
 	var delta := end_pos - start_pos
 	var root := MeshInstance3D.new()
-	root.name = "Exposed tree root along arena wall"
-	var root_mesh := BoxMesh.new()
-	root_mesh.size = Vector3(thickness, thickness * 0.72, delta.length())
+	root.name = "Tapered exposed tree root along arena wall"
+	var root_mesh := CylinderMesh.new()
+	root_mesh.top_radius = thickness * 0.28
+	root_mesh.bottom_radius = thickness
+	root_mesh.height = delta.length()
+	root_mesh.radial_segments = 8
 	root.mesh = root_mesh
-	root.position = midpoint
-	root.rotation.y = atan2(delta.x, delta.z)
+	root.position = (start_pos + end_pos) * 0.5
+	root.quaternion = Quaternion(Vector3.UP, delta.normalized())
 	root.material_override = _bark_surface_material()
 	battlefield_root.add_child(root)
 
 func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
 	var trunk := MeshInstance3D.new()
 	var trunk_mesh := CylinderMesh.new()
-	trunk_mesh.top_radius = 0.15 * scale_factor
-	trunk_mesh.bottom_radius = 0.34 * scale_factor
-	trunk_mesh.height = 1.65 * scale_factor
+	trunk_mesh.top_radius = 0.11 * scale_factor
+	trunk_mesh.bottom_radius = 0.38 * scale_factor
+	trunk_mesh.height = 1.85 * scale_factor
+	trunk_mesh.radial_segments = 10
 	trunk.mesh = trunk_mesh
-	trunk.position = pos + Vector3(0, 0.82 * scale_factor, 0)
+	trunk.position = pos + Vector3(0.04 * scale_factor, 0.92 * scale_factor, 0.0)
+	trunk.rotation.z = -0.055 * scale_factor
 	trunk.material_override = _bark_surface_material()
 	battlefield_root.add_child(trunk)
-	var roots := MeshInstance3D.new()
-	var root_mesh := SphereMesh.new()
-	root_mesh.radius = 0.48 * scale_factor
-	root_mesh.height = 0.34 * scale_factor
-	roots.mesh = root_mesh
-	roots.position = pos + Vector3(0, 0.18 * scale_factor, 0)
-	roots.material_override = _bark_surface_material()
-	battlefield_root.add_child(roots)
-	var leaf_colors := [Color(0.075, 0.24, 0.105), Color(0.10, 0.32, 0.13), Color(0.16, 0.39, 0.17)]
-	for crown_index in range(3):
+	# Exposed roots spread away from the trunk instead of forming one round lump.
+	for root_index in range(4):
+		var angle := float(root_index) * PI * 0.5 + 0.35
+		var root_start := pos + Vector3(0.0, 0.18 * scale_factor, 0.0)
+		var root_end := pos + Vector3(cos(angle) * 0.82 * scale_factor, 0.055, sin(angle) * 0.82 * scale_factor)
+		_add_perimeter_root(root_start, root_end, 0.19 * scale_factor)
+	var leaf_colors := [Color(0.075, 0.24, 0.105), Color(0.10, 0.32, 0.13), Color(0.16, 0.39, 0.17), Color(0.11, 0.29, 0.12)]
+	for crown_index in range(4):
 		var crown := MeshInstance3D.new()
-		var crown_mesh := SphereMesh.new()
-		crown_mesh.radius = (0.78 + float(crown_index % 2) * 0.16) * scale_factor
-		crown_mesh.height = 1.28 * scale_factor
-		crown.mesh = crown_mesh
-		var spread := Vector3(float(crown_index - 1) * 0.48, 1.55 + float(crown_index % 2) * 0.38, float((crown_index % 2) * 2 - 1) * 0.22) * scale_factor
+		crown.name = "Organic layered tree canopy"
+		crown.mesh = _organic_sphere_mesh(0.075, crown_index + int(pos.x * 3.0 + pos.z * 5.0))
+		crown.scale = Vector3((0.78 + float(crown_index % 2) * 0.20) * scale_factor, 0.78 * scale_factor, (0.82 + float(crown_index % 3) * 0.10) * scale_factor)
+		var spread := Vector3(float(crown_index - 1) * 0.40, 1.58 + float(crown_index % 2) * 0.34, float((crown_index % 2) * 2 - 1) * 0.28) * scale_factor
 		crown.position = pos + spread
 		crown.material_override = _foliage_surface_material(leaf_colors[crown_index])
 		battlefield_root.add_child(crown)
-	# Small ground cover at the tree foot.
 	_add_bush(pos + Vector3(0.85 * scale_factor, 0.12, 0.45 * scale_factor), 0.58 * scale_factor)
 
 func _add_bush(pos: Vector3, scale_factor: float) -> void:
 	for i in range(3):
 		var leaf := MeshInstance3D.new()
-		var leaf_mesh := SphereMesh.new()
-		leaf_mesh.radius = 0.42 * scale_factor
-		leaf_mesh.height = 0.55 * scale_factor
-		leaf.mesh = leaf_mesh
-		leaf.position = pos + Vector3((float(i) - 1.0) * 0.34 * scale_factor, 0.18 * scale_factor, 0.0)
+		leaf.name = "Organic low jungle shrub"
+		leaf.mesh = _organic_sphere_mesh(0.055, i + 19)
+		leaf.scale = Vector3(0.48 * scale_factor, 0.34 * scale_factor, 0.42 * scale_factor)
+		leaf.position = pos + Vector3((float(i) - 1.0) * 0.34 * scale_factor, 0.18 * scale_factor, float(i % 2) * 0.12)
 		leaf.material_override = _foliage_surface_material(Color(0.07, 0.25 + float(i) * 0.025, 0.10))
 		battlefield_root.add_child(leaf)
 
 func _add_rock(pos: Vector3, scale_factor: float, tint: Color) -> void:
 	var rock := MeshInstance3D.new()
-	var rock_mesh := SphereMesh.new()
-	rock_mesh.radius = 0.72 * scale_factor
-	rock_mesh.height = 1.05 * scale_factor
-	rock.mesh = rock_mesh
-	rock.position = pos + Vector3(0, 0.38 * scale_factor, 0)
-	rock.scale = Vector3(1.25, 0.82, 0.92)
+	rock.name = "Naturally weathered irregular rock"
+	rock.mesh = _organic_sphere_mesh(0.19, int(absf(pos.x * 13.0 + pos.z * 7.0)))
+	rock.position = pos + Vector3(0, 0.30 * scale_factor, 0)
+	rock.scale = Vector3(0.92, 0.72, 0.88) * scale_factor
 	rock.rotation.y = float(int(absf(pos.x * 13.0 + pos.z * 7.0)) % 9) * 0.31
 	rock.material_override = _rock_surface_material()
 	battlefield_root.add_child(rock)
