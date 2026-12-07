@@ -1715,12 +1715,27 @@ func _spawn_wave() -> void:
 			legs.material_override = _material(armor_color)
 			body.add_child(legs)
 			var torso := MeshInstance3D.new()
-			var torso_mesh := BoxMesh.new()
-			torso_mesh.size = Vector3(0.62, 0.48, 0.42)
+			var torso_mesh := CapsuleMesh.new()
+			torso_mesh.radius = 0.31
+			torso_mesh.height = 0.68
 			torso.mesh = torso_mesh
 			torso.position.y = 0.48
 			torso.material_override = _material(team_color)
 			body.add_child(torso)
+			var shoulder := MeshInstance3D.new()
+			var shoulder_mesh := BoxMesh.new()
+			shoulder_mesh.size = Vector3(0.76, 0.16, 0.48)
+			shoulder.mesh = shoulder_mesh
+			shoulder.position.y = 0.68
+			shoulder.material_override = _material(armor_color.lightened(0.22))
+			body.add_child(shoulder)
+			var belt := MeshInstance3D.new()
+			var belt_mesh := BoxMesh.new()
+			belt_mesh.size = Vector3(0.48, 0.12, 0.45)
+			belt.mesh = belt_mesh
+			belt.position.y = 0.30
+			belt.material_override = _material(Color(0.78, 0.66, 0.34))
+			body.add_child(belt)
 			var chest_plate := MeshInstance3D.new()
 			var chest_mesh := BoxMesh.new()
 			chest_mesh.size = Vector3(0.48, 0.28, 0.46)
