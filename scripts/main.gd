@@ -106,6 +106,13 @@ class TacticalMinimap extends Control:
 			for point in points:
 				line.append(_map_point(point * 1.35))
 			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
+		if not game.enemy_area_revealed:
+			var fog := PackedVector2Array([
+				_map_point(Vector3(20.0, 0.0, -20.0) * 1.35),
+				_map_point(Vector3(20.0, 0.0, 20.0) * 1.35),
+				_map_point(Vector3(-20.0, 0.0, -20.0) * 1.35)
+			])
+			draw_colored_polygon(fog, Color(0.008, 0.014, 0.024, 0.98))
 			var reveal_scale := (size.x - 10.0) / (MAP_HALF_EXTENT * 2.0)
 			var player_local: Variant = game._get_player_vision_position()
 			if player_local != null:
@@ -147,15 +154,7 @@ class TacticalMinimap extends Control:
 				var node := hero.get("node") as Node3D
 				if node != null and node.visible and game._is_world_position_visible(node.global_position):
 					draw_circle(_map_point(node.global_position), 3.1, Color(0.25, 0.95, 1.0) if int(hero.get("team", 0)) == 0 else Color(1.0, 0.35, 0.27))
-		if not game.enemy_area_revealed:
-			var fog := PackedVector2Array([
-				_map_point(Vector3(20.0, 0.0, -20.0) * 1.35),
-				_map_point(Vector3(20.0, 0.0, 20.0) * 1.35),
-				_map_point(Vector3(-20.0, 0.0, -20.0) * 1.35)
-			])
-			draw_colored_polygon(fog, Color(0.008, 0.014, 0.024, 0.98))
 		draw_string(ThemeDB.fallback_font, Vector2(5, 12), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.92, 0.96, 1.0))
-
 	func _map_point(world: Vector3) -> Vector2:
 		return Vector2(
 			5.0 + (world.x + MAP_HALF_EXTENT) / (MAP_HALF_EXTENT * 2.0) * (size.x - 10.0),
@@ -900,8 +899,8 @@ func _update_enemy_fog(force_rebuild: bool = false) -> void:
 	enemy_area_revealed = destroyed_enemy_turrets >= 9
 	var vertices := PackedVector3Array()
 	var half_extent := 20.0
-	for x_step in range(ceil(-half_extent / FOG_TILE_SIZE), ceil(half_extent / FOG_TILE_SIZE)):
-		for z_step in range(ceil(-half_extent / FOG_TILE_SIZE), ceil(half_extent / FOG_TILE_SIZE)):
+	for x_step in range(ceili(-half_extent / FOG_TILE_SIZE), ceili(half_extent / FOG_TILE_SIZE)):
+		for z_step in range(ceili(-half_extent / FOG_TILE_SIZE), ceili(half_extent / FOG_TILE_SIZE)):
 			var x0 := float(x_step) * FOG_TILE_SIZE
 			var z0 := float(z_step) * FOG_TILE_SIZE
 			var center := Vector2(x0 + FOG_TILE_SIZE * 0.5, z0 + FOG_TILE_SIZE * 0.5)
