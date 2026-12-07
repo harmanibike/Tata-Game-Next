@@ -220,9 +220,9 @@ func _build_arena() -> void:
 	# Three separate diagonal routes: Gold (lower), Mid and EXP (upper).
 	# Three parallel routes run diagonally between separate gates at each base.
 	# Draw the same canonical paths used by minion movement and turret placement.
-	_add_lane_path("Gold Lane", _lane_points(0), 4.8, Color(0.48,0.43,0.34))
-	_add_lane_path("Mid Lane", _lane_points(1), 5.7, Color(0.55,0.50,0.40))
-	_add_lane_path("EXP Lane", _lane_points(2), 4.8, Color(0.48,0.43,0.34))
+	_add_lane_path("Gold Lane", _lane_points(0), 6.0, Color(0.48,0.43,0.34))
+	_add_lane_path("Mid Lane", _lane_points(1), 6.0, Color(0.55,0.50,0.40))
+	_add_lane_path("EXP Lane", _lane_points(2), 6.0, Color(0.48,0.43,0.34))
 	# Winding river crosses the three routes; stone bridges mark crossings.
 	var river: Array[Vector3] = [
 		Vector3(-17,0.14,-15), Vector3(-11,0.14,-10), Vector3(-6,0.14,-5),
