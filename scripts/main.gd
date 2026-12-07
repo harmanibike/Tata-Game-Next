@@ -234,9 +234,14 @@ func _build_arena() -> void:
 	for p in water:
 		p.y = 0.22
 	_add_lane_path("River water", water, 1.9, Color(0.045,0.40,0.62))
-	for bridge_pos in [Vector3(-4,0.34,-4), Vector3(0,0.34,0), Vector3(4,0.34,4)]:
+	# Bridges align with each lane's actual river crossing after widening.
+	for bridge_pos in [Vector3(-12,0.34,-12), Vector3(0,0.34,0), Vector3(12,0.34,12)]:
 		var bridge := _add_box("Stone bridge", bridge_pos, Vector3(5.8,0.22,3.4), Color(0.66,0.61,0.49))
 		bridge.rotation.y = PI / 4.0
+	# Low stone parapets separate the lanes while leaving each bridge and base gate open.
+	_add_lane_border_walls(_lane_points(0), 6.0, "Gold")
+	_add_lane_border_walls(_lane_points(1), 6.0, "Mid")
+	_add_lane_border_walls(_lane_points(2), 6.0, "EXP")
 	# Lane-side brush and stone clusters create recognizable jungle corridors.
 	for side in [-1.0,1.0]:
 		for i in range(5):
@@ -384,6 +389,67 @@ func _create_smooth_lane_mesh(points: Array[Vector3], width: float, y_offset: fl
 		surface.set_uv(Vector2(0.0, travelled / 2.2))
 		surface.add_vertex(center - side * (width * 0.5))
 	return surface.commit()
+
+func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name: String) -> void:
+	# Short stone wall modules follow the exact smoothed lane edges. The gaps
+	# at the river crossing and near both bases preserve bridges and gate access.
+	var sampled := _sample_smooth_lane_points(points)
+	var total_length := 0.0
+	for i in range(sampled.size() - 1):
+		total_length += sampled[i].distance_to(sampled[i + 1])
+	var travelled := 0.0
+	var last_built_distance := -2.0
+	var wall_index := 0
+	var wall_width := 0.52
+	var wall_height := 0.72
+	var wall_offset := lane_width * 0.5 + 0.55
+	for i in range(1, sampled.size() - 1):
+		travelled += sampled[i - 1].distance_to(sampled[i])
+		if travelled < total_length * 0.20 or travelled > total_length * 0.80:
+			continue
+		if absf(travelled - total_length * 0.5) < 3.35:
+			continue
+		if travelled - last_built_distance < 1.28:
+			continue
+		var tangent := sampled[i + 1] - sampled[i - 1]
+		tangent.y = 0.0
+		tangent = tangent.normalized()
+		var side := Vector3(tangent.z, 0.0, -tangent.x)
+		var segment_length := sampled[i - 1].distance_to(sampled[i + 1]) + 0.10
+		var angle := atan2(tangent.x, tangent.z)
+		for side_sign in [-1.0, 1.0]:
+			var wall_center := sampled[i] + side * side_sign * wall_offset
+			var stone := MeshInstance3D.new()
+			stone.name = lane_name + " Lane Boundary Stone"
+			var stone_mesh := BoxMesh.new()
+			stone_mesh.size = Vector3(wall_width, wall_height, segment_length)
+			stone.mesh = stone_mesh
+			stone.position = wall_center + Vector3(0.0, 0.18 + wall_height * 0.5, 0.0)
+			stone.rotation.y = angle
+			var stone_tint := Color(0.34, 0.37, 0.34) if wall_index % 3 == 0 else Color(0.39, 0.40, 0.36)
+			stone.material_override = _material(stone_tint)
+			battlefield_root.add_child(stone)
+			var cap := MeshInstance3D.new()
+			cap.name = lane_name + " Lane Wall Capstone"
+			var cap_mesh := BoxMesh.new()
+			cap_mesh.size = Vector3(wall_width + 0.16, 0.14, segment_length + 0.08)
+			cap.mesh = cap_mesh
+			cap.position = wall_center + Vector3(0.0, 0.18 + wall_height + 0.07, 0.0)
+			cap.rotation.y = angle
+			cap.material_override = _material(Color(0.49, 0.49, 0.44))
+			battlefield_root.add_child(cap)
+			if wall_index % 4 == 0:
+				var pillar := MeshInstance3D.new()
+				pillar.name = lane_name + " Lane Wall Pillar"
+				var pillar_mesh := BoxMesh.new()
+				pillar_mesh.size = Vector3(0.78, 0.94, 0.78)
+				pillar.mesh = pillar_mesh
+				pillar.position = wall_center + Vector3(0.0, 0.18 + 0.47, 0.0)
+				pillar.rotation.y = angle
+				pillar.material_override = _material(Color(0.43, 0.44, 0.40))
+				battlefield_root.add_child(pillar)
+		last_built_distance = travelled
+		wall_index += 1
 
 func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
 	if label.contains("Lane"):
@@ -549,9 +615,9 @@ func _lane_points(lane_id: int) -> Array[Vector3]:
 	# curves around Mid, then all three routes converge at the enemy base.
 	var lane_offset := 0.0
 	if lane_id == 0:
-		lane_offset = -6.0
+		lane_offset = -17.0
 	elif lane_id == 2:
-		lane_offset = 6.0
+		lane_offset = 17.0
 	var centerline: Array[Vector2] = [
 		Vector2(-15.0, 15.0), Vector2(-12.0, 12.0),
 		Vector2(-8.0, 8.0), Vector2(-4.0, 4.0),
