@@ -10,6 +10,7 @@ const MINION_MAX_HP := 42.0
 var battlefield_root: Node3D
 var heroes: Array[Dictionary] = []
 var minions: Array[Dictionary] = []
+var lane_wall_segments: Array[Dictionary] = []
 var neutral_monsters: Array[Dictionary] = []
 var turrets: Array[Dictionary] = []
 var structures: Array[Dictionary] = []
@@ -419,6 +420,7 @@ func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name
 		var angle := atan2(tangent.x, tangent.z)
 		for side_sign in [-1.0, 1.0]:
 			var wall_center := sampled[i] + side * side_sign * wall_offset
+			lane_wall_segments.append({"center": wall_center, "tangent": tangent, "half_length": segment_length * 0.5 + 0.12, "half_width": 0.48})
 			var stone := MeshInstance3D.new()
 			stone.name = lane_name + " Lane Boundary Stone"
 			var stone_mesh := BoxMesh.new()
@@ -450,6 +452,40 @@ func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name
 				battlefield_root.add_child(pillar)
 		last_built_distance = travelled
 		wall_index += 1
+
+func _position_blocked_by_lane_wall(global_position: Vector3) -> bool:
+	if battlefield_root == null:
+		return false
+	var local_position := battlefield_root.to_local(global_position)
+	for wall in lane_wall_segments:
+		var center: Vector3 = wall["center"]
+		var tangent: Vector3 = wall["tangent"]
+		var offset := local_position - center
+		offset.y = 0.0
+		var along := absf(offset.dot(tangent))
+		var side := absf(offset.dot(Vector3(tangent.z, 0.0, -tangent.x)))
+		if along <= float(wall["half_length"]) + 0.34 and side <= float(wall["half_width"]) + 0.34:
+			return true
+	return false
+
+
+func _move_unit_with_wall_collision(body: Node3D, movement: Vector3) -> void:
+	if movement.length_squared() < 0.000001:
+		return
+	var start := body.global_position
+	var destination := start + movement
+	if not _position_blocked_by_lane_wall(destination):
+		body.global_position = destination
+		return
+	# Allow sliding along a wall instead of freezing movement completely.
+	var x_only := start + Vector3(movement.x, 0.0, 0.0)
+	if absf(movement.x) > 0.0001 and not _position_blocked_by_lane_wall(x_only):
+		body.global_position = Vector3(x_only.x, start.y + movement.y, start.z)
+		return
+	var z_only := start + Vector3(0.0, 0.0, movement.z)
+	if absf(movement.z) > 0.0001 and not _position_blocked_by_lane_wall(z_only):
+		body.global_position = Vector3(start.x, start.y + movement.y, z_only.z)
+
 
 func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
 	if label.contains("Lane"):
@@ -1371,7 +1407,7 @@ func _update_heroes(delta: float) -> void:
 			camera_forward = camera_forward.normalized()
 			var arena_move := camera_right * move.x - camera_forward * move.y
 			if arena_move.length() > 0.001:
-				body.position += arena_move.normalized() * move.length() * 6.8 * delta
+				_move_unit_with_wall_collision(body, arena_move.normalized() * move.length() * 6.8 * delta)
 			if attack_requested:
 				_deal_attack(hero, 1.0)
 			if skill_requested and float(hero["skill_cd"]) <= 0.0:
@@ -1447,7 +1483,7 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 		var retreat := home - body.position
 		retreat.y = 0.0
 		if retreat.length() > 1.0:
-			body.position += retreat.normalized() * move_speed * 1.25 * delta
+			_move_unit_with_wall_collision(body, retreat.normalized() * move_speed * 1.25 * delta)
 		return
 	if target.is_empty():
 		return
@@ -1463,11 +1499,11 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 			var support_direction := ally_node.global_position - body.global_position
 			support_direction.y = 0.0
 			if support_direction.length() > 2.8:
-				body.position += support_direction.normalized() * move_speed * delta
+				_move_unit_with_wall_collision(body, support_direction.normalized() * move_speed * delta)
 		elif distance > desired_range:
-			body.position += direction.normalized() * move_speed * delta
+			_move_unit_with_wall_collision(body, direction.normalized() * move_speed * delta)
 	elif role in [1, 3] and distance < desired_range * 0.62:
-		body.position -= direction.normalized() * move_speed * 0.85 * delta
+		_move_unit_with_wall_collision(body, -direction.normalized() * move_speed * 0.85 * delta)
 	elif distance > desired_range:
 		body.position += direction.normalized() * move_speed * delta
 	# Role-specific ability timing: mage/ranger engage from range, assassin saves burst for heroes.
@@ -1864,7 +1900,8 @@ func _update_minions(delta: float) -> void:
 			# Advance only along this minion's Gold / Mid / EXP spline.
 			var next_progress := clampf(progress + float(minion["direction"]) * (1.25 / 42.0) * delta, 0.0, 1.0)
 			minion["progress"] = next_progress
-			body.global_position = _lane_point(lane_id, next_progress) * ARENA_SCALE
+			var next_position := _lane_point(lane_id, next_progress) * ARENA_SCALE
+			_move_unit_with_wall_collision(body, next_position - body.global_position)
 	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
 
 func _nearest_lane_enemy_minion(origin: Vector3, own_team: int, lane_id: int) -> Dictionary:
