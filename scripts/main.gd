@@ -341,13 +341,26 @@ func _build_arena() -> void:
 		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
 	# Low perimeter outcrops make the battlefield feel like a bounded arena island.
 	# Gaps remain clear beside the outer lanes so minions and heroes are never obstructed.
+	# Natural arena perimeter: cracked stone ramparts, exposed roots and framing trees.
 	for side in [-1.0, 1.0]:
 		for edge_index in range(5):
 			var edge_offset := -15.0 + float(edge_index) * 7.5
-			var side_wall := _add_box("Outer arena cliff stone", Vector3(side * 20.35, 0.18, edge_offset), Vector3(0.72, 0.42, 5.1), Color(0.25, 0.30, 0.29))
-			var side_moss := _add_box("Outer arena moss trim", Vector3(side * 20.35, 0.405, edge_offset), Vector3(0.76, 0.055, 4.2), Color(0.20, 0.38, 0.23))
-			var end_wall := _add_box("Outer arena cliff stone", Vector3(edge_offset, 0.18, side * 20.35), Vector3(5.1, 0.42, 0.72), Color(0.25, 0.30, 0.29))
-			var end_moss := _add_box("Outer arena moss trim", Vector3(edge_offset, 0.405, side * 20.35), Vector3(4.2, 0.055, 0.76), Color(0.20, 0.38, 0.23))
+			var side_wall := _add_box("Cracked outer arena stone wall", Vector3(side * 20.35, 0.24, edge_offset), Vector3(0.92, 0.62, 5.1), Color(0.25, 0.30, 0.29))
+			side_wall.material_override = _stone_surface_material()
+			var side_moss := _add_box("Moss on perimeter stone", Vector3(side * 20.35, 0.565, edge_offset), Vector3(0.98, 0.07, 4.2), Color(0.20, 0.38, 0.23))
+			side_moss.material_override = _forest_grass_material()
+			var end_wall := _add_box("Cracked outer arena stone wall", Vector3(edge_offset, 0.24, side * 20.35), Vector3(5.1, 0.62, 0.92), Color(0.25, 0.30, 0.29))
+			end_wall.material_override = _stone_surface_material()
+			var end_moss := _add_box("Moss on perimeter stone", Vector3(edge_offset, 0.565, side * 20.35), Vector3(4.2, 0.07, 0.98), Color(0.20, 0.38, 0.23))
+			end_moss.material_override = _forest_grass_material()
+			if edge_index % 2 == 0:
+				_add_perimeter_root(Vector3(side * 19.65, 0.13, edge_offset - 1.1), Vector3(side * 18.9, 0.13, edge_offset - 2.0), 0.16)
+				_add_perimeter_root(Vector3(edge_offset - 1.0, 0.13, side * 19.65), Vector3(edge_offset - 2.0, 0.13, side * 18.9), 0.14)
+	# Trees grow along the outside rim, framing the battlefield without closing lane gates.
+	for side in [-1.0, 1.0]:
+		for tree_offset in [-13.0, -6.5, 6.5, 13.0]:
+			_add_jungle_tree(Vector3(side * 19.25, 0.0, tree_offset), 0.92)
+			_add_jungle_tree(Vector3(tree_offset, 0.0, side * 19.25), 0.92)
 	# Team base platforms sit at opposite diagonal corners.
 	_add_cylinder("Blue base platform", Vector3(-15,0.20,15), 3.5, 0.38, Color(0.10,0.28,0.53))
 	_add_cylinder("Red base platform", Vector3(15,0.20,-15), 3.5, 0.38, Color(0.52,0.18,0.14))
@@ -678,6 +691,19 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 				bank.material_override = _material(Color(0.24, 0.29, 0.22))
 				battlefield_root.add_child(bank)
 
+
+func _add_perimeter_root(start_pos: Vector3, end_pos: Vector3, thickness: float) -> void:
+	var midpoint := (start_pos + end_pos) * 0.5
+	var delta := end_pos - start_pos
+	var root := MeshInstance3D.new()
+	root.name = "Exposed tree root along arena wall"
+	var root_mesh := BoxMesh.new()
+	root_mesh.size = Vector3(thickness, thickness * 0.72, delta.length())
+	root.mesh = root_mesh
+	root.position = midpoint
+	root.rotation.y = atan2(delta.x, delta.z)
+	root.material_override = _bark_surface_material()
+	battlefield_root.add_child(root)
 
 func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
 	var trunk := MeshInstance3D.new()
