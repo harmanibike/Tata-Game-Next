@@ -240,6 +240,9 @@ func _initialize_game() -> void:
 		boot_overlay = null
 
 func _process(delta: float) -> void:
+	# Deferred startup yields across frames; do not tick gameplay before camera/world setup.
+	if battlefield_camera == null or battlefield_root == null:
+		return
 	if game_over:
 		return
 	match_seconds += delta
