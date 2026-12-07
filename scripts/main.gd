@@ -285,6 +285,12 @@ func _build_arena() -> void:
 	for p in water:
 		p.y = 0.22
 	_add_lane_path("River water", water, 1.9, Color(0.045,0.40,0.62))
+	# Low atmospheric mist floats above the river and jungle; kept separate from
+	# Fog of War so gameplay visibility rules remain unchanged.
+	for mist_pos in [Vector3(-9,0.27,-8), Vector3(-4,0.27,-3), Vector3(5,0.27,4), Vector3(10,0.27,9)]:
+		_add_ambient_mist(mist_pos, Vector2(4.8, 2.4), PI / 4.0, 0.72)
+	for mist_pos in [Vector3(-14,0.25,4), Vector3(-9,0.25,-13), Vector3(-5,0.25,11), Vector3(14,0.25,-4), Vector3(9,0.25,13), Vector3(5,0.25,-11)]:
+		_add_ambient_mist(mist_pos, Vector2(4.2, 3.0), 0.0, 0.48)
 	# Bridges align with each lane's actual river crossing after widening.
 	for bridge_pos in [Vector3(-12,0.34,-12), Vector3(0,0.34,0), Vector3(12,0.34,12)]:
 		var bridge := _add_box("Stone bridge", bridge_pos, Vector3(5.8,0.22,3.4), Color(0.66,0.61,0.49))
@@ -2799,6 +2805,39 @@ func _add_team_base_light(pos: Vector3, tint: Color) -> void:
 	glow.omni_range = 7.5
 	glow.shadow_enabled = false
 	battlefield_root.add_child(glow)
+
+func _add_ambient_mist(pos: Vector3, dimensions: Vector2, angle: float, strength: float) -> void:
+	var mist := MeshInstance3D.new()
+	mist.name = "AmbientRiverJungleMist"
+	var plane := PlaneMesh.new()
+	plane.size = dimensions
+	mist.mesh = plane
+	mist.position = pos
+	mist.rotation.y = angle
+	mist.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_draw_never, cull_disabled, unshaded;
+
+uniform float mist_strength = 0.14;
+
+void fragment() {
+	vec2 p = (UV - vec2(0.5)) * vec2(2.0, 2.0);
+	float edge = exp(-dot(p, p) * 2.35);
+	float drift_a = sin(UV.x * 17.0 + TIME * 0.22 + sin(UV.y * 9.0) * 0.7);
+	float drift_b = sin(UV.y * 23.0 - TIME * 0.16 + UV.x * 6.0);
+	float wisps = 0.68 + drift_a * 0.12 + drift_b * 0.10;
+	float alpha = edge * wisps * mist_strength;
+	ALBEDO = vec3(0.56, 0.69, 0.72);
+	ALPHA = alpha;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	material.set_shader_parameter("mist_strength", strength * 0.14)
+	mist.material_override = material
+	battlefield_root.add_child(mist)
 
 func _water_material() -> ShaderMaterial:
 	# Lightweight animated river shader: layered current lines, soft ripples,
