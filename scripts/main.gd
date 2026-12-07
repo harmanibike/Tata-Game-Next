@@ -1486,8 +1486,6 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
 			reach = 6.0 if not ultimate else 7.0
 	reach *= ARENA_SCALE
 	radius *= ARENA_SCALE
-	reach *= ARENA_SCALE
-	radius *= ARENA_SCALE
 	if distance > reach:
 		return false
 	if role == 2 and not ultimate:
