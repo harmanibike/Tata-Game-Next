@@ -1215,6 +1215,14 @@ func _update_heroes(delta: float) -> void:
 				(hero["node"] as Node3D).visible = true
 			continue
 		var body: Node3D = hero["node"]
+		if bool(hero["player"]) and player_attack_ring != null:
+			var nearby_target := _nearest_target(body.global_position, int(hero["team"]), true)
+			var has_attack_target := false
+			if not nearby_target.is_empty():
+				var target_node := nearby_target["node"] as Node3D
+				var target_distance := body.global_position.distance_to(target_node.global_position)
+				has_attack_target = target_distance <= PLAYER_BASIC_ATTACK_RANGE * ARENA_SCALE
+			player_attack_ring.visible = has_attack_target
 		var previous_position := body.position
 		var home := (Vector3(-15.0, 0.9, 15.0) if int(hero["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)) * ARENA_SCALE
 		if body.global_position.distance_to(home) <= BASE_HEAL_RADIUS:
@@ -1872,17 +1880,21 @@ func _fire_laser(from: Vector3, to: Vector3, team: int) -> void:
 	get_tree().create_timer(0.18).timeout.connect(beam.queue_free)
 
 func _create_range_ring(parent: Node3D, radius: float, tint: Color) -> MeshInstance3D:
+	# A very thin, flat ground indicator (not a vertical dome or force field).
 	var ring := MeshInstance3D.new()
 	var torus := TorusMesh.new()
-	torus.inner_radius = radius - 0.055
+	torus.inner_radius = radius - 0.035
 	torus.outer_radius = radius
 	ring.mesh = torus
-	ring.rotation_degrees.x = 90.0
-	ring.position.y = 0.10
-	var material := _emissive_material(tint, 0.65)
+	# TorusMesh is already aligned to the ground plane (XZ).
+	ring.position.y = 0.025
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.roughness = 1.0
 	ring.material_override = material
+	ring.visible = false
 	parent.add_child(ring)
 	return ring
 
