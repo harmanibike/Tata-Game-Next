@@ -740,7 +740,7 @@ func _build_bases() -> void:
 	var blue_core := _add_cylinder("Blue Nexus", Vector3(-15.0,0.90,15.0), 1.9, 1.7, Color(0.10,0.43,1.0))
 	var red_core := _add_cylinder("Red Nexus", Vector3(15.0,0.90,-15.0), 1.9, 1.7, Color(1.0,0.18,0.12))
 	var blue_data := {"node":blue_core,"team":BLUE,"hp":1500.0,"max_hp":1500.0,"kind":"nexus","name":"Blue Nexus"}
-	var red_data := {"node":red_core,"team":RED,"hp":900.0,"max_hp":900.0,"kind":"nexus","name":"Red Nexus"}
+	var red_data := {"node":red_core,"team":RED,"hp":1500.0,"max_hp":1500.0,"kind":"nexus","name":"Red Nexus"}
 	blue_data["hp_fill"] = _create_unit_hp_bar(blue_core,1.65,2.45)
 	red_data["hp_fill"] = _create_unit_hp_bar(red_core,1.65,2.45)
 	blue_data["hp_bar_width"] = 2.45
