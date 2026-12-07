@@ -858,7 +858,7 @@ func _is_world_position_visible(world_position: Vector3) -> bool:
 	# The blue half of the map is always visible.
 	if local_position.x < local_position.z or enemy_area_revealed:
 		return true
-	var player := _get_player_vision_position()
+	var player: Variant = _get_player_vision_position()
 	if player != null and Vector2(local_position.x, local_position.z).distance_to(Vector2(player.x, player.z)) <= HERO_VISION_RADIUS:
 		return true
 	for turret in turrets:
