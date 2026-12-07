@@ -1404,6 +1404,7 @@ func _update_heroes(delta: float) -> void:
 		hero["skill_cd"] = maxf(0.0, float(hero["skill_cd"]) - delta)
 		hero["ultimate_cd"] = maxf(0.0, float(hero["ultimate_cd"]) - delta)
 		hero["recall_cooldown"] = maxf(0.0, float(hero.get("recall_cooldown", 0.0)) - delta)
+		_auto_buy_ai_item(hero)
 		if float(hero["hp"]) <= 0.0:
 			hero["respawn"] = float(hero["respawn"]) - delta
 			if float(hero["respawn"]) <= 0.0:
@@ -1526,7 +1527,8 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 			move_speed = 2.75
 		4:
 			desired_range = 2.8
-			move_speed = 3.45 * float(hero.get("movement_bonus", 1.0))
+			move_speed = 3.45
+	move_speed *= float(hero.get("movement_bonus", 1.0))
 	# Low-health heroes disengage toward their own base instead of feeding repeatedly.
 	var health_ratio := float(hero["hp"]) / maxf(float(hero.get("max_hp", HERO_MAX_HP)), 1.0)
 	if health_ratio < (0.30 if role == 2 else 0.22):
@@ -1588,8 +1590,9 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 			damage = 16.0 * float(hero.get("attack_bonus", 1.0))
 		elif role == 4 and is_hero_target:
 			damage = 26.0 * float(hero.get("attack_bonus", 1.0))
+		damage *= float(hero.get("attack_bonus", 1.0))
 		_apply_damage(target, damage)
-		hero["cooldown"] = 0.82 if role != 3 else 0.95
+		hero["cooldown"] = (0.82 if role != 3 else 0.95) / float(hero.get("attack_speed_bonus", 1.0))
 
 
 func _ai_choose_target(hero: Dictionary, lane_id: int) -> Dictionary:
@@ -1737,8 +1740,8 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 		return
 	_fire_laser(body.global_position + Vector3(0, 0.82, 0), target_node.global_position + Vector3(0, 0.72, 0), int(hero["team"]))
 	var base_damage := 26.0 if target["kind"] == "hero" else 30.0
-	_apply_damage(target, base_damage * multiplier * float(hero.get("attack_bonus", 1.0)) * float(hero.get("attack_speed_bonus", 1.0)))
-	hero["cooldown"] = 0.70
+	_apply_damage(target, base_damage * multiplier * float(hero.get("attack_bonus", 1.0)))
+	hero["cooldown"] = 0.70 / float(hero.get("attack_speed_bonus", 1.0))
 	hero["attack_pulse"] = 0.20
 
 func _nearest_unit_target(origin: Vector3, own_team: int) -> Dictionary:
@@ -1941,6 +1944,9 @@ func _buy_item(item_id: String) -> void:
 		shop_status_label.text = "Kembali ke area markas untuk membeli item."
 		return
 	var owned: Array = player.get("items", [])
+	if owned.has(item_id):
+		shop_status_label.text = "Item ini sudah dimiliki. Pilih perlengkapan lain."
+		return
 	if owned.size() >= HERO_ITEM_SLOT_COUNT:
 		shop_status_label.text = "Enam slot item sudah penuh. Tidak bisa membeli lagi."
 		return
