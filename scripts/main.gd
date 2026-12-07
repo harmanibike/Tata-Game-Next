@@ -125,7 +125,7 @@ class TacticalMinimap extends Control:
 		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * game.ARENA_SCALE)
 		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * game.ARENA_SCALE)
 		draw_circle(blue_base, 6.0, Color(0.16, 0.55, 1.0))
-		if game._is_world_position_visible(Vector3(15.0, 0.0, -15.0) * 1.35):
+		if game._is_world_position_visible(Vector3(15.0, 0.0, -15.0) * game.ARENA_SCALE):
 			draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
 		for structure in game.structures:
 			if float(structure.get("hp", 0.0)) <= 0.0:
@@ -1373,7 +1373,7 @@ func _base_safe_spawn(team: int, index: int) -> Vector3:
 	# Spawn behind the Nexus, away from the lanes and enemy approach.
 	var base := Vector3(-15.0, 0.9, 15.0) if team == BLUE else Vector3(15.0, 0.9, -15.0)
 	var rear_direction := Vector3(-1.0, 0.0, 1.0).normalized() if team == BLUE else Vector3(1.0, 0.0, -1.0).normalized()
-	var lateral_direction := Vector3(1.0, 0.0, 1.0).normalized()
+	var lateral_direction := Vector3(1.0, 0.0, 1.0).normalized() if team == BLUE else Vector3(-1.0, 0.0, -1.0).normalized()
 	var lateral_offset := float(index - 2) * 0.92
 	# Five spawn pads form a broad crescent behind the Nexus, facing the battlefield.
 	var arc_depth := 4.0 + (1.0 - absf(float(index - 2)) / 2.0) * 0.75
