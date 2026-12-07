@@ -6,6 +6,15 @@ const HEROES_PER_TEAM := 5
 const HERO_MAX_HP := 400.0
 const HERO_MAX_LEVEL := 15
 const HERO_BASE_GOLD := 300
+const HERO_ITEM_SLOT_COUNT := 6
+const ITEM_CATALOG := [
+	{"id":"blade","name":"Pedang Baja","price":260,"desc":"Attack +12%","attack":0.12},
+	{"id":"armor","name":"Zirah Pelindung","price":240,"desc":"Defense +18","defense":18.0},
+	{"id":"arcane","name":"Tongkat Arcane","price":280,"desc":"Magic +15%","magic":0.15},
+	{"id":"boots","name":"Sepatu Gesit","price":220,"desc":"Gerak +12%","movement":0.12},
+	{"id":"vitality","name":"Kristal Vitalitas","price":250,"desc":"HP Maks +120","health":120.0},
+	{"id":"haste","name":"Sarung Tangan Haste","price":300,"desc":"Kecepatan serang +10%","haste":0.10}
+]
 const HERO_RESPAWN_TIME := 30.0
 const MINION_MAX_HP := 90.0
 const NEXUS_REGEN_PER_SECOND := 1.5
@@ -40,6 +49,10 @@ var hud: Label
 var status_label: Label
 var player_hp_bar: ProgressBar
 var progression_label: Label
+var item_slots_label: Label
+var shop_panel: PanelContainer
+var shop_status_label: Label
+var shop_button: Button
 var joystick_area: Control
 var attack_button: Button
 var skill_button: Button
@@ -843,6 +856,21 @@ func _build_ui() -> void:
 	minimap_control.mouse_filter = Control.MOUSE_FILTER_STOP
 	minimap_control.z_index = 8
 	layer.add_child(minimap_control)
+	item_slots_label = Label.new()
+	item_slots_label.name = "HeroItemSlotsLabel"
+	item_slots_label.position = Vector2(18, 278)
+	item_slots_label.size = Vector2(170, 40)
+	item_slots_label.add_theme_font_size_override("font_size", 12)
+	item_slots_label.add_theme_color_override("font_color", Color(0.92, 0.94, 1.0))
+	layer.add_child(item_slots_label)
+	shop_button = Button.new()
+	shop_button.text = "TOKO ITEM"
+	shop_button.position = Vector2(18, 322)
+	shop_button.size = Vector2(126, 42)
+	shop_button.add_theme_font_size_override("font_size", 13)
+	shop_button.pressed.connect(_toggle_item_shop)
+	layer.add_child(shop_button)
+	_build_item_shop(layer)
 
 	# Quick camera presets stay in the top-right corner, away from movement/action controls.
 	_add_camera_button(layer, "BATTLE", Vector2(-286, 16), 26.0)
@@ -1352,7 +1380,7 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 		player_attack_ring.name = "PlayerAttackRange"
 	heroes.append({
 		"node": body, "team": team, "player": is_player, "index": index,
-		"hp": HERO_MAX_HP, "max_hp": HERO_MAX_HP, "level": 1, "xp": 0.0, "gold": HERO_BASE_GOLD, "attack_bonus": 1.0, "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
+		"hp": HERO_MAX_HP, "max_hp": HERO_MAX_HP, "level": 1, "xp": 0.0, "gold": HERO_BASE_GOLD, "attack_bonus": 1.0, "defense_bonus": 0.0, "magic_bonus": 1.0, "movement_bonus": 1.0, "attack_speed_bonus": 1.0, "items": [], "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
 		"respawn": 0.0, "spawn": spawn,
 		"recall_time": 0.0, "recall_cooldown": 0.0,
 		"visual": visual, "left_arm": left_arm, "right_arm": right_arm,
@@ -1430,7 +1458,7 @@ func _update_heroes(delta: float) -> void:
 			camera_forward = camera_forward.normalized()
 			var arena_move := camera_right * move.x - camera_forward * move.y
 			if arena_move.length() > 0.001:
-				_move_unit_with_wall_collision(body, arena_move.normalized() * move.length() * 6.8 * delta)
+				_move_unit_with_wall_collision(body, arena_move.normalized() * move.length() * 6.8 * float(hero.get("movement_bonus", 1.0)) * delta)
 			if attack_requested:
 				_deal_attack(hero, 1.0)
 			if skill_requested and float(hero["skill_cd"]) <= 0.0:
@@ -1498,7 +1526,7 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 			move_speed = 2.75
 		4:
 			desired_range = 2.8
-			move_speed = 3.45
+			move_speed = 3.45 * float(hero.get("movement_bonus", 1.0))
 	# Low-health heroes disengage toward their own base instead of feeding repeatedly.
 	var health_ratio := float(hero["hp"]) / maxf(float(hero.get("max_hp", HERO_MAX_HP)), 1.0)
 	if health_ratio < (0.30 if role == 2 else 0.22):
@@ -1687,9 +1715,9 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
 		if targets.is_empty():
 			targets.append(target)
 		for hit in targets:
-			_apply_damage(hit, (34.0 if hit["kind"] == "hero" else 38.0) * power * float(hero.get("attack_bonus", 1.0)))
+			_apply_damage(hit, (34.0 if hit["kind"] == "hero" else 38.0) * power * float(hero.get("attack_bonus", 1.0)) * float(hero.get("magic_bonus", 1.0)))
 	else:
-		_apply_damage(target, (34.0 if target["kind"] == "hero" else 38.0) * power * float(hero.get("attack_bonus", 1.0)))
+		_apply_damage(target, (34.0 if target["kind"] == "hero" else 38.0) * power * float(hero.get("attack_bonus", 1.0)) * float(hero.get("magic_bonus", 1.0)))
 	return true
 
 
@@ -1709,7 +1737,7 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 		return
 	_fire_laser(body.global_position + Vector3(0, 0.82, 0), target_node.global_position + Vector3(0, 0.72, 0), int(hero["team"]))
 	var base_damage := 26.0 if target["kind"] == "hero" else 30.0
-	_apply_damage(target, base_damage * multiplier * float(hero.get("attack_bonus", 1.0)))
+	_apply_damage(target, base_damage * multiplier * float(hero.get("attack_bonus", 1.0)) * float(hero.get("attack_speed_bonus", 1.0)))
 	hero["cooldown"] = 0.70
 	hero["attack_pulse"] = 0.20
 
@@ -1833,6 +1861,158 @@ func _is_hero_in_safe_base(hero_data: Dictionary) -> bool:
 	var base_position := (Vector3(-15.0, 0.9, 15.0) if int(hero_data["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)) * ARENA_SCALE
 	return Vector2(hero_node.global_position.x, hero_node.global_position.z).distance_to(Vector2(base_position.x, base_position.z)) <= BASE_HEAL_RADIUS
 
+func _build_item_shop(layer: CanvasLayer) -> void:
+	shop_panel = PanelContainer.new()
+	shop_panel.name = "InMatchItemShop"
+	shop_panel.anchor_left = 0.5
+	shop_panel.anchor_top = 0.5
+	shop_panel.anchor_right = 0.5
+	shop_panel.anchor_bottom = 0.5
+	shop_panel.offset_left = -190.0
+	shop_panel.offset_top = -168.0
+	shop_panel.offset_right = 190.0
+	shop_panel.offset_bottom = 168.0
+	shop_panel.visible = false
+	shop_panel.z_index = 30
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.035, 0.065, 0.09, 0.98)
+	style.border_width_left = 2
+	style.border_width_top = 2
+	style.border_width_right = 2
+	style.border_width_bottom = 2
+	style.border_color = Color(0.76, 0.66, 0.34)
+	style.corner_radius_top_left = 12
+	style.corner_radius_top_right = 12
+	style.corner_radius_bottom_left = 12
+	style.corner_radius_bottom_right = 12
+	shop_panel.add_theme_stylebox_override("panel", style)
+	var content := VBoxContainer.new()
+	content.add_theme_constant_override("separation", 7)
+	shop_panel.add_child(content)
+	var header := HBoxContainer.new()
+	content.add_child(header)
+	var title := Label.new()
+	title.text = "TOKO PERLENGKAPAN"
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_size_override("font_size", 18)
+	header.add_child(title)
+	var close := Button.new()
+	close.text = "X"
+	close.custom_minimum_size = Vector2(38, 32)
+	close.pressed.connect(_toggle_item_shop)
+	header.add_child(close)
+	shop_status_label = Label.new()
+	shop_status_label.text = "Pilih item. Pembelian hanya tersedia di area markas."
+	shop_status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	shop_status_label.add_theme_font_size_override("font_size", 12)
+	content.add_child(shop_status_label)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	content.add_child(grid)
+	for item in ITEM_CATALOG:
+		var buy := Button.new()
+		buy.custom_minimum_size = Vector2(166, 66)
+		buy.text = "%s\n%s • %d Gold" % [str(item["name"]), str(item["desc"]), int(item["price"])]
+		buy.add_theme_font_size_override("font_size", 12)
+		buy.pressed.connect(_buy_item.bind(str(item["id"])))
+		grid.add_child(buy)
+	layer.add_child(shop_panel)
+
+func _toggle_item_shop() -> void:
+	if shop_panel == null:
+		return
+	shop_panel.visible = not shop_panel.visible
+	_update_item_shop()
+
+func _buy_item(item_id: String) -> void:
+	if heroes.is_empty():
+		return
+	var player: Dictionary = heroes[0]
+	var item: Dictionary = {}
+	for entry in ITEM_CATALOG:
+		if str(entry["id"]) == item_id:
+			item = entry
+			break
+	if item.is_empty():
+		return
+	if not _is_hero_in_safe_base(player):
+		shop_status_label.text = "Kembali ke area markas untuk membeli item."
+		return
+	var owned: Array = player.get("items", [])
+	if owned.size() >= HERO_ITEM_SLOT_COUNT:
+		shop_status_label.text = "Enam slot item sudah penuh. Tidak bisa membeli lagi."
+		return
+	var price := int(item["price"])
+	if int(player.get("gold", HERO_BASE_GOLD)) < price:
+		shop_status_label.text = "Gold belum cukup. Butuh %d Gold." % price
+		return
+	player["gold"] = int(player.get("gold", HERO_BASE_GOLD)) - price
+	owned.append(item_id)
+	player["items"] = owned
+	player["attack_bonus"] = float(player.get("attack_bonus", 1.0)) + float(item.get("attack", 0.0))
+	player["defense_bonus"] = float(player.get("defense_bonus", 0.0)) + float(item.get("defense", 0.0))
+	player["magic_bonus"] = float(player.get("magic_bonus", 1.0)) + float(item.get("magic", 0.0))
+	player["movement_bonus"] = float(player.get("movement_bonus", 1.0)) + float(item.get("movement", 0.0))
+	player["attack_speed_bonus"] = float(player.get("attack_speed_bonus", 1.0)) + float(item.get("haste", 0.0))
+	if float(item.get("health", 0.0)) > 0.0:
+		player["max_hp"] = float(player.get("max_hp", HERO_MAX_HP)) + float(item["health"])
+		player["hp"] = float(player["hp"]) + float(item["health"])
+	shop_status_label.text = "%s berhasil dibeli!" % str(item["name"])
+	_update_item_shop()
+	_update_ui()
+
+func _update_item_shop() -> void:
+	if heroes.is_empty() or shop_status_label == null:
+		return
+	var player: Dictionary = heroes[0]
+	var owned: Array = player.get("items", [])
+	var gold := int(player.get("gold", HERO_BASE_GOLD))
+	if not _is_hero_in_safe_base(player):
+		shop_status_label.text = "Toko markas • Gold %d • Dekati markas untuk membeli" % gold
+	else:
+		shop_status_label.text = "Gold %d • Slot item %d/%d" % [gold, owned.size(), HERO_ITEM_SLOT_COUNT]
+
+func _auto_buy_ai_item(hero: Dictionary) -> void:
+	if bool(hero.get("player", false)) or int(hero.get("items", []).size()) >= HERO_ITEM_SLOT_COUNT:
+		return
+	var body := hero["node"] as Node3D
+	var home := Vector3(-15.0, 0.9, 15.0) if int(hero["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)
+	if body.global_position.distance_to(home * ARENA_SCALE) > BASE_HEAL_RADIUS:
+		return
+	var role := int(hero["index"])
+	var preference := ["blade", "armor", "arcane", "boots", "vitality", "haste"]
+	if role == 1:
+		preference = ["arcane", "boots", "vitality", "armor", "haste", "blade"]
+	elif role == 2:
+		preference = ["armor", "vitality", "boots", "haste", "blade", "arcane"]
+	elif role == 3:
+		preference = ["blade", "haste", "boots", "vitality", "armor", "arcane"]
+	elif role == 4:
+		preference = ["blade", "boots", "haste", "vitality", "armor", "arcane"]
+	for wanted in preference:
+		for item in ITEM_CATALOG:
+			if str(item["id"]) == wanted and int(hero.get("gold", HERO_BASE_GOLD)) >= int(item["price"]) and not hero.get("items", []).has(wanted):
+				_apply_item_to_hero(hero, item)
+				return
+
+func _apply_item_to_hero(hero: Dictionary, item: Dictionary) -> void:
+	var owned: Array = hero.get("items", [])
+	if owned.size() >= HERO_ITEM_SLOT_COUNT or owned.has(str(item["id"])):
+		return
+	hero["gold"] = int(hero.get("gold", HERO_BASE_GOLD)) - int(item["price"])
+	owned.append(str(item["id"]))
+	hero["items"] = owned
+	hero["attack_bonus"] = float(hero.get("attack_bonus", 1.0)) + float(item.get("attack", 0.0))
+	hero["defense_bonus"] = float(hero.get("defense_bonus", 0.0)) + float(item.get("defense", 0.0))
+	hero["magic_bonus"] = float(hero.get("magic_bonus", 1.0)) + float(item.get("magic", 0.0))
+	hero["movement_bonus"] = float(hero.get("movement_bonus", 1.0)) + float(item.get("movement", 0.0))
+	hero["attack_speed_bonus"] = float(hero.get("attack_speed_bonus", 1.0)) + float(item.get("haste", 0.0))
+	if float(item.get("health", 0.0)) > 0.0:
+		hero["max_hp"] = float(hero.get("max_hp", HERO_MAX_HP)) + float(item["health"])
+		hero["hp"] = float(hero["hp"]) + float(item["health"])
+
 func _xp_needed_for_level(level: int) -> float:
 	return 100.0 + float(maxi(level - 1, 0)) * 55.0
 
@@ -1845,6 +2025,7 @@ func _award_nearby_team_progression(team: int, defeated_position: Vector3, xp_re
 		if hero_node.global_position.distance_to(defeated_position) > 12.0 * ARENA_SCALE:
 			continue
 		hero["gold"] = int(hero.get("gold", HERO_BASE_GOLD)) + gold_reward
+		_auto_buy_ai_item(hero)
 		if int(hero.get("level", 1)) >= HERO_MAX_LEVEL:
 			continue
 		hero["xp"] = float(hero.get("xp", 0.0)) + xp_reward
@@ -1863,7 +2044,11 @@ func _apply_damage(target: Dictionary, amount: float) -> void:
 			return
 		if float(data.get("recall_time", 0.0)) > 0.0:
 			data["recall_time"] = 0.0
-	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
+	var final_damage := amount
+	if target["kind"] == "hero":
+		var defense := maxf(0.0, float(data.get("defense_bonus", 0.0)))
+		final_damage *= 100.0 / (100.0 + defense)
+	data["hp"] = maxf(0.0, float(data["hp"]) - final_damage)
 	if float(data["hp"]) <= 0.0:
 		var defeated_team := int(data.get("team", -1))
 		if target["kind"] == "neutral":
@@ -2266,10 +2451,15 @@ func _update_ui() -> void:
 	player_hp_bar.value = float(player["hp"])
 	if progression_label != null:
 		progression_label.text = "LV %d  •  XP %.0f/%.0f  •  GOLD %d" % [int(player.get("level", 1)), float(player.get("xp", 0.0)), _xp_needed_for_level(int(player.get("level", 1))), int(player.get("gold", HERO_BASE_GOLD))]
+	if item_slots_label != null:
+		var items: Array = player.get("items", [])
+		item_slots_label.text = "ITEM %d/%d  %s" % [items.size(), HERO_ITEM_SLOT_COUNT, " | ".join(items)]
 	if float(player["hp"]) <= 0.0:
 		status_label.text = "HERO TUMBANG • BANGKIT DALAM %02d DETIK" % int(ceil(float(player["respawn"])))
 	else:
 		status_label.text = "Markas BIRU / MERAH • Recall dan pemulihan HP aktif"
+	if shop_panel != null and shop_panel.visible:
+		_update_item_shop()
 	if recall_button != null:
 		var recall_left := float(player.get("recall_cooldown", 0.0))
 		if recall_left > 0.0:
