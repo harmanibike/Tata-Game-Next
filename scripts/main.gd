@@ -234,7 +234,7 @@ func _build_arena() -> void:
 	for p in water:
 		p.y = 0.22
 	_add_lane_path("River water", water, 1.9, Color(0.045,0.40,0.62))
-	for bridge_pos in [Vector3(-6,0.34,-6), Vector3(0,0.34,0), Vector3(6,0.34,6)]:
+	for bridge_pos in [Vector3(-4,0.34,-4), Vector3(0,0.34,0), Vector3(4,0.34,4)]:
 		var bridge := _add_box("Stone bridge", bridge_pos, Vector3(5.8,0.22,3.4), Color(0.66,0.61,0.49))
 		bridge.rotation.y = PI / 4.0
 	# Lane-side brush and stone clusters create recognizable jungle corridors.
