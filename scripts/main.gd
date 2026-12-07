@@ -50,6 +50,7 @@ var camera_pan_offset := Vector3.ZERO
 var camera_pan_mouse := false
 var camera_target_fov := 52.0
 var camera_buttons: Array[Button] = []
+var minimap_control: TacticalMinimap
 const CAMERA_FOLLOW_OFFSET := Vector3(25.0, 44.0, 25.0)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
@@ -57,6 +58,72 @@ const CAMERA_PAN_SPEED := 0.045
 const CAMERA_PAN_LIMIT := 15.0
 const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
+
+class TacticalMinimap extends Control:
+	var game: Node
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.025, 0.055, 0.075, 0.92), true)
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.68, 0.79, 0.86, 0.95), false, 2.0)
+		if game == null:
+			return
+		for lane_id in range(3):
+			var points: Array[Vector3] = game._lane_points(lane_id)
+			var line := PackedVector2Array()
+			for point in points:
+				line.append(_map_point(point))
+			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
+		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0))
+		var red_base := _map_point(Vector3(15.0, 0.0, -15.0))
+		draw_circle(blue_base, 6.0, Color(0.16, 0.55, 1.0))
+		draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
+		for structure in game.structures:
+			if float(structure.get("hp", 0.0)) <= 0.0:
+				continue
+			var node := structure.get("node") as Node3D
+			if node != null and node.visible:
+				draw_circle(_map_point(node.global_position), 3.7, Color(0.28, 0.82, 1.0) if int(structure.get("team", 0)) == 0 else Color(1.0, 0.48, 0.34))
+		for turret in game.turrets:
+			if float(turret.get("hp", 0.0)) <= 0.0:
+				continue
+			var node := turret.get("node") as Node3D
+			if node != null and node.visible:
+				draw_rect(Rect2(_map_point(node.global_position) - Vector2(2.5, 2.5), Vector2(5, 5)), Color(0.55, 0.88, 1.0) if int(turret.get("team", 0)) == 0 else Color(1.0, 0.62, 0.48), true)
+		for monster in game.neutral_monsters:
+			if float(monster.get("hp", 0.0)) > 0.0:
+				var node := monster.get("node") as Node3D
+				if node != null and node.visible:
+					draw_circle(_map_point(node.global_position), 2.8, Color(0.75, 0.85, 0.35))
+		for minion in game.minions:
+			if float(minion.get("hp", 0.0)) > 0.0:
+				var node := minion.get("node") as Node3D
+				if node != null and node.visible:
+					draw_circle(_map_point(node.global_position), 1.7, Color(0.30, 0.72, 1.0) if int(minion.get("team", 0)) == 0 else Color(1.0, 0.38, 0.30))
+		for hero in game.heroes:
+			if float(hero.get("hp", 0.0)) > 0.0:
+				var node := hero.get("node") as Node3D
+				if node != null and node.visible:
+					draw_circle(_map_point(node.global_position), 3.1, Color(0.25, 0.95, 1.0) if int(hero.get("team", 0)) == 0 else Color(1.0, 0.35, 0.27))
+		draw_string(ThemeDB.fallback_font, Vector2(5, 12), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.92, 0.96, 1.0))
+
+	func _map_point(world: Vector3) -> Vector2:
+		return Vector2(
+			5.0 + (world.x + 21.0) / 42.0 * (size.x - 10.0),
+			size.y - 5.0 - (world.z + 21.0) / 42.0 * (size.y - 10.0)
+		)
+
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			game._set_camera_focus(_world_point(event.position))
+			accept_event()
+		elif event is InputEventScreenTouch and event.pressed:
+			game._set_camera_focus(_world_point(event.position))
+			accept_event()
+
+	func _world_point(local_point: Vector2) -> Vector3:
+		var x_ratio := clampf((local_point.x - 5.0) / maxf(size.x - 10.0, 1.0), 0.0, 1.0)
+		var z_ratio := clampf(1.0 - (local_point.y - 5.0) / maxf(size.y - 10.0, 1.0), 0.0, 1.0)
+		return Vector3(lerpf(-21.0, 21.0, x_ratio), 0.0, lerpf(-21.0, 21.0, z_ratio))
 
 func _ready() -> void:
 	_show_boot_screen("TATA MOBA\nMemulai aplikasi...")
@@ -131,6 +198,8 @@ func _process(delta: float) -> void:
 	_update_minions(delta)
 	_update_turrets(delta)
 	_update_unit_health_bars()
+	if minimap_control != null:
+		minimap_control.queue_redraw()
 	_check_match_end()
 	_update_ui()
 
@@ -447,6 +516,17 @@ func _build_ui() -> void:
 	player_hp_bar.show_percentage = false
 	layer.add_child(player_hp_bar)
 
+	# Compact tactical minimap: tap any point to move the camera view there.
+	minimap_control = TacticalMinimap.new()
+	minimap_control.name = "InteractiveTacticalMinimap"
+	minimap_control.game = self
+	minimap_control.position = Vector2(18, 124)
+	minimap_control.size = Vector2(146, 126)
+	minimap_control.custom_minimum_size = minimap_control.size
+	minimap_control.mouse_filter = Control.MOUSE_FILTER_STOP
+	minimap_control.z_index = 8
+	layer.add_child(minimap_control)
+
 	# Quick camera presets stay in the top-right corner, away from movement/action controls.
 	_add_camera_button(layer, "BATTLE", Vector2(-286, 16), 26.0)
 	_add_camera_button(layer, "NORMAL", Vector2(-214, 16), 40.0)
@@ -653,6 +733,8 @@ func _begin_floating_joystick(screen_position: Vector2) -> void:
 		joystick_knob.position = joystick_center - joystick_knob.size * 0.5
 
 func _is_action_control_at(screen_position: Vector2) -> bool:
+	if minimap_control != null and minimap_control.get_global_rect().has_point(screen_position):
+		return true
 	for control in [attack_button, skill_button, ultimate_button, recall_button]:
 		if control != null and control.get_global_rect().has_point(screen_position):
 			return true
