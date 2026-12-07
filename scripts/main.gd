@@ -296,8 +296,21 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 		segment.mesh = mesh
 		segment.position = midpoint + Vector3(0, -0.015, 0)
 		segment.rotation.y = angle
-		segment.material_override = _material(tint)
+		if label == "River water":
+			segment.material_override = _water_material()
+		else:
+			segment.material_override = _material(tint)
 		battlefield_root.add_child(segment)
+		if is_lane:
+			# A restrained inset guide gives lanes a cleaner, premium MOBA finish.
+			var center_guide := MeshInstance3D.new()
+			var guide_mesh := BoxMesh.new()
+			guide_mesh.size = Vector3(0.075, 0.024, delta.length() - 0.35)
+			center_guide.mesh = guide_mesh
+			center_guide.position = midpoint + Vector3(0, 0.075, 0)
+			center_guide.rotation.y = angle
+			center_guide.material_override = _material(Color(0.70, 0.64, 0.48))
+			battlefield_root.add_child(center_guide)
 		if is_lane:
 			# Raised stone shoulders and inset paving make each lane read as a road.
 			for side in [-1.0, 1.0]:
@@ -420,7 +433,7 @@ func _add_base_crystal_garden(center: Vector3, tint: Color) -> void:
 		crystal.mesh = crystal_mesh
 		crystal.position.y = 0.95
 		crystal.scale = Vector3(0.72,1.45,0.72)
-		crystal.material_override = _material(tint.lightened(0.24))
+		crystal.material_override = _emissive_material(tint.lightened(0.24), 0.75)
 		pylon.add_child(crystal)
 
 func _add_lane_beacon(pos: Vector3, tint: Color) -> void:
@@ -544,14 +557,22 @@ func _build_camera() -> void:
 	environment.background_mode = Environment.BG_COLOR
 	environment.background_color = Color(0.025,0.045,0.065,1.0)
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.78,0.82,0.88)
-	environment.ambient_light_energy = 0.9
+	environment.ambient_light_color = Color(0.78,0.84,0.94)
+	environment.ambient_light_energy = 1.0
+	# Keep the scene crisp and colorful on Android's Compatibility renderer.
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	world.environment = environment
 	add_child(world)
 	var light := DirectionalLight3D.new()
+	light.name = "SoftSunlight"
 	light.rotation_degrees = Vector3(-58,-22,0)
-	light.light_energy = 1.45
+	light.light_energy = 1.22
+	light.shadow_enabled = true
+	light.shadow_bias = 0.08
+	light.directional_shadow_max_distance = 58.0
 	battlefield_root.add_child(light)
+	_add_team_base_light(Vector3(-15.0,2.6,15.0), Color(0.22,0.55,1.0))
+	_add_team_base_light(Vector3(15.0,2.6,-15.0), Color(1.0,0.30,0.20))
 	battlefield_camera = Camera3D.new()
 	battlefield_camera.name = "BattlefieldCamera"
 	# Start with a balanced overview of the complete arena. The intro framing
@@ -1520,7 +1541,7 @@ func _add_turret(pos: Vector3, team: int, lane_id: int) -> void:
 	crystal_mesh.height = 0.70
 	crystal.mesh = crystal_mesh
 	crystal.position.y = 2.83
-	crystal.material_override = _material(tint.lightened(0.48))
+	crystal.material_override = _emissive_material(tint.lightened(0.48), 0.62)
 	body.add_child(crystal)
 	var turret_data := {"node": body, "team": team, "lane_id": lane_id, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret"}
 	turret_data["hp_fill"] = _create_unit_hp_bar(body, 3.25, 1.55)
@@ -1698,8 +1719,37 @@ func _add_cylinder(label: String, pos: Vector3, radius: float, height: float, ti
 	battlefield_root.add_child(item)
 	return item
 
+func _add_team_base_light(pos: Vector3, tint: Color) -> void:
+	var glow := OmniLight3D.new()
+	glow.name = "Team base ambient glow"
+	glow.position = pos
+	glow.light_color = tint
+	glow.light_energy = 0.8
+	glow.omni_range = 7.5
+	glow.shadow_enabled = false
+	battlefield_root.add_child(glow)
+
+func _water_material() -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color(0.035,0.34,0.52,0.92)
+	material.metallic = 0.28
+	material.roughness = 0.22
+	material.emission_enabled = true
+	material.emission = Color(0.015,0.16,0.24)
+	material.emission_energy_multiplier = 0.38
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	return material
+
+func _emissive_material(tint: Color, energy: float) -> StandardMaterial3D:
+	var material := _material(tint)
+	material.emission_enabled = true
+	material.emission = tint
+	material.emission_energy_multiplier = energy
+	material.roughness = 0.34
+	return material
+
 func _material(tint: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = tint
-	material.roughness = 0.88
+	material.roughness = 0.78
 	return material
