@@ -78,6 +78,7 @@ var rock_surface_material: StandardMaterial3D
 var lane_shoulder_material: StandardMaterial3D
 var foliage_surface_materials: Dictionary = {}
 var bark_surface_material: StandardMaterial3D
+var organic_mesh_cache: Dictionary = {}
 var player_attack_ring: MeshInstance3D
 var enemy_fog_overlay: MeshInstance3D
 var enemy_area_revealed := false
@@ -579,30 +580,26 @@ func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name
 			var wall_center: Vector3 = sampled[i] + side * side_sign * wall_offset
 			lane_wall_segments.append({"center": wall_center, "tangent": tangent, "half_length": segment_length * 0.5 + 0.12, "half_width": 0.48})
 			var stone := MeshInstance3D.new()
-			stone.name = lane_name + " Lane Boundary Stone"
-			var stone_mesh := BoxMesh.new()
-			stone_mesh.size = Vector3(wall_width, wall_height, segment_length)
-			stone.mesh = stone_mesh
-			stone.position = wall_center + Vector3(0.0, 0.18 + wall_height * 0.5, 0.0)
+			stone.name = lane_name + " Organic lane boundary rock"
+			stone.mesh = _organic_sphere_mesh(0.13, wall_index + (0 if side_sign < 0.0 else 4))
+			stone.scale = Vector3(wall_width * 0.92, wall_height * 0.76, segment_length * 0.62)
+			stone.position = wall_center + Vector3(0.0, 0.18 + wall_height * 0.43, 0.0)
 			stone.rotation.y = angle
-			var stone_tint := Color(0.34, 0.37, 0.34) if wall_index % 3 == 0 else Color(0.39, 0.40, 0.36)
 			stone.material_override = _stone_surface_material()
 			battlefield_root.add_child(stone)
 			var cap := MeshInstance3D.new()
-			cap.name = lane_name + " Lane Wall Capstone"
-			var cap_mesh := BoxMesh.new()
-			cap_mesh.size = Vector3(wall_width + 0.16, 0.14, segment_length + 0.08)
-			cap.mesh = cap_mesh
-			cap.position = wall_center + Vector3(0.0, 0.18 + wall_height + 0.07, 0.0)
+			cap.name = lane_name + " Rounded lane wall capstone"
+			cap.mesh = _organic_sphere_mesh(0.08, wall_index + 2)
+			cap.scale = Vector3(wall_width * 0.78, 0.13, segment_length * 0.58)
+			cap.position = wall_center + Vector3(0.0, 0.18 + wall_height * 0.91, 0.0)
 			cap.rotation.y = angle
 			cap.material_override = _stone_surface_material()
 			battlefield_root.add_child(cap)
 			if wall_index % 4 == 0:
 				var pillar := MeshInstance3D.new()
-				pillar.name = lane_name + " Lane Wall Pillar"
-				var pillar_mesh := BoxMesh.new()
-				pillar_mesh.size = Vector3(0.78, 0.94, 0.78)
-				pillar.mesh = pillar_mesh
+				pillar.name = lane_name + " Natural stone wall pillar"
+				pillar.mesh = _organic_sphere_mesh(0.15, wall_index + 5)
+				pillar.scale = Vector3(0.48, 0.56, 0.48)
 				pillar.position = wall_center + Vector3(0.0, 0.18 + 0.47, 0.0)
 				pillar.rotation.y = angle
 				pillar.material_override = _stone_surface_material()
@@ -691,6 +688,12 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 
 
 func _organic_sphere_mesh(roughness: float, seed_value: int) -> ArrayMesh:
+	# Reuse a small set of deterministic variants: the arena contains many rocks,
+	# roots and foliage pieces, so rebuilding identical vertex data per object is wasteful.
+	var variant_seed := posmod(seed_value, 8)
+	var cache_key := "%.3f_%d" % [roughness, variant_seed]
+	if organic_mesh_cache.has(cache_key):
+		return organic_mesh_cache[cache_key] as ArrayMesh
 	var source := SphereMesh.new()
 	source.radial_segments = 12
 	source.rings = 7
@@ -708,7 +711,9 @@ func _organic_sphere_mesh(roughness: float, seed_value: int) -> ArrayMesh:
 		point *= 1.0 + (wave * 0.65 + secondary * 0.35) * roughness
 		surface.add_vertex(point)
 	surface.generate_normals()
-	return surface.commit()
+	var generated_mesh := surface.commit() as ArrayMesh
+	organic_mesh_cache[cache_key] = generated_mesh
+	return generated_mesh
 
 func _add_perimeter_stone(pos: Vector3, stone_scale: Vector3, seed_value: int) -> void:
 	var stone := MeshInstance3D.new()
@@ -794,9 +799,29 @@ func _add_rock(pos: Vector3, scale_factor: float, tint: Color) -> void:
 	battlefield_root.add_child(rock)
 
 func _add_base_gate(pos: Vector3, tint: Color) -> void:
-	var left_pillar := _add_cylinder("Base gate pillar", pos + Vector3(-2.15, 0.85, 0), 0.48, 1.7, tint)
-	var right_pillar := _add_cylinder("Base gate pillar", pos + Vector3(2.15, 0.85, 0), 0.48, 1.7, tint)
-	_add_box("Base gate lintel", pos + Vector3(0, 1.72, 0), Vector3(4.8, 0.42, 0.62), tint)
+	# Broad organic stone uprights and a curved-looking natural lintel.
+	for side in [-1.0, 1.0]:
+		var pillar := MeshInstance3D.new()
+		pillar.name = "Weathered base gate pillar"
+		pillar.mesh = _organic_sphere_mesh(0.12, int(side + pos.x * 3.0 + pos.z * 5.0))
+		pillar.position = pos + Vector3(side * 2.15, 0.88, 0.0)
+		pillar.scale = Vector3(0.58, 1.02, 0.62)
+		pillar.material_override = _stone_surface_material()
+		battlefield_root.add_child(pillar)
+		var cap := MeshInstance3D.new()
+		cap.name = "Base gate carved cap"
+		cap.mesh = _organic_sphere_mesh(0.09, int(side * 7.0 + pos.x))
+		cap.position = pos + Vector3(side * 2.15, 1.73, 0.0)
+		cap.scale = Vector3(0.72, 0.22, 0.72)
+		cap.material_override = _material(tint.darkened(0.20))
+		battlefield_root.add_child(cap)
+	var lintel := MeshInstance3D.new()
+	lintel.name = "Organic base gate lintel"
+	lintel.mesh = _organic_sphere_mesh(0.10, int(pos.x * 11.0 + pos.z))
+	lintel.position = pos + Vector3(0.0, 1.83, 0.0)
+	lintel.scale = Vector3(2.48, 0.25, 0.38)
+	lintel.material_override = _stone_surface_material()
+	battlefield_root.add_child(lintel)
 
 func _add_base_crystal_garden(center: Vector3, tint: Color) -> void:
 	# A low ring and four small crystal spires frame the Nexus, not the spawn point.
@@ -2577,9 +2602,9 @@ func _add_turret(pos: Vector3, team: int, lane_id: int) -> void:
 	body.add_child(tower)
 	for side in [-1.0, 1.0]:
 		var armor := MeshInstance3D.new()
-		var armor_mesh := BoxMesh.new()
-		armor_mesh.size = Vector3(0.22, 0.82, 0.92)
-		armor.mesh = armor_mesh
+		armor.name = "Curved turret side armor"
+		armor.mesh = _organic_sphere_mesh(0.07, int(side * 3.0 + lane_id))
+		armor.scale = Vector3(0.18, 0.48, 0.50)
 		armor.position = Vector3(side * 0.52, 1.62, 0)
 		armor.material_override = _material(Color(0.62, 0.68, 0.72) if team == BLUE else Color(0.68, 0.48, 0.40))
 		body.add_child(armor)
@@ -2593,10 +2618,8 @@ func _add_turret(pos: Vector3, team: int, lane_id: int) -> void:
 	crown.material_override = _material(tint.lightened(0.18))
 	body.add_child(crown)
 	var crystal := MeshInstance3D.new()
-	var crystal_mesh := SphereMesh.new()
-	crystal_mesh.radius = 0.34
-	crystal_mesh.height = 0.70
-	crystal.mesh = crystal_mesh
+	crystal.mesh = _organic_sphere_mesh(0.035, lane_id + team * 5)
+	crystal.scale = Vector3(0.72, 1.25, 0.72)
 	crystal.position.y = 2.83
 	crystal.material_override = _emissive_material(tint.lightened(0.48), 0.62)
 	body.add_child(crystal)
