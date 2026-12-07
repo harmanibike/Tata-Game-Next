@@ -63,12 +63,12 @@ var boot_overlay: CanvasLayer
 var boot_status_label: Label
 var active_touches: Dictionary = {}
 var pinch_start_distance := 0.0
-var pinch_start_fov := 62.0
+var pinch_start_fov := 38.0
 var camera_pan_touch := -1
 var camera_pan_last := Vector2.ZERO
 var camera_pan_offset := Vector3.ZERO
 var camera_pan_mouse := false
-var camera_target_fov := 52.0
+var camera_target_fov := 38.0
 var camera_buttons: Array[Button] = []
 var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
@@ -78,7 +78,7 @@ var enemy_fog_overlay: MeshInstance3D
 var enemy_area_revealed := false
 const TURRET_ATTACK_RANGE := 5.5
 const PLAYER_BASIC_ATTACK_RANGE := 3.8
-const CAMERA_FOLLOW_OFFSET := Vector3(33.75, 59.4, 33.75)
+const CAMERA_FOLLOW_OFFSET := Vector3(24.3, 42.8, 24.3)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
 const CAMERA_PAN_SPEED := 0.045
@@ -132,6 +132,13 @@ class TacticalMinimap extends Control:
 				var node := hero.get("node") as Node3D
 				if node != null and node.visible:
 					draw_circle(_map_point(node.global_position), 3.1, Color(0.25, 0.95, 1.0) if int(hero.get("team", 0)) == 0 else Color(1.0, 0.35, 0.27))
+		if not game.enemy_area_revealed:
+			var fog := PackedVector2Array([
+				_map_point(Vector3(20.0, 0.0, -20.0) * 1.35),
+				_map_point(Vector3(20.0, 0.0, 20.0) * 1.35),
+				_map_point(Vector3(-20.0, 0.0, -20.0) * 1.35)
+			])
+			draw_colored_polygon(fog, Color(0.008, 0.014, 0.024, 0.98))
 		draw_string(ThemeDB.fallback_font, Vector2(5, 12), "MAP", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, Color(0.92, 0.96, 1.0))
 
 	func _map_point(world: Vector3) -> Vector2:
@@ -821,9 +828,9 @@ func _build_enemy_fog() -> void:
 	# underneath; camera panning never disables movement or combat.
 	var mesh := ArrayMesh.new()
 	var vertices := PackedVector3Array([
-		Vector3(-20.0, 0.0, 20.0),
+		Vector3(20.0, 0.0, -20.0),
 		Vector3(20.0, 0.0, 20.0),
-		Vector3(20.0, 0.0, -20.0)
+		Vector3(-20.0, 0.0, -20.0)
 	])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
@@ -1061,19 +1068,20 @@ func _add_camera_focus_button(parent: Node, caption: String, offset: Vector2, wo
 	camera_buttons.append(button)
 
 func _set_camera_focus(world_position: Vector3) -> void:
+	var relative_focus := world_position - _get_player_world_position()
 	camera_pan_offset = Vector3(
-		clampf(world_position.x, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT),
+		clampf(relative_focus.x, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT),
 		0.0,
-		clampf(world_position.z, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
+		clampf(relative_focus.z, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
 	)
-	camera_target_fov = 40.0
+	camera_target_fov = 38.0
 
 func _set_camera_zoom(target_fov: float) -> void:
 	camera_target_fov = clampf(target_fov, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
 
 func _reset_camera_view() -> void:
 	camera_pan_offset = Vector3.ZERO
-	camera_target_fov = 52.0
+	camera_target_fov = 38.0
 
 func _make_action_button(parent: Node, caption: String, offset: Vector2, tint: Color) -> Button:
 	var button := Button.new()
@@ -1179,14 +1187,25 @@ func _pan_camera(screen_delta: Vector2) -> void:
 	camera_pan_offset.x = clampf(camera_pan_offset.x, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
 	camera_pan_offset.z = clampf(camera_pan_offset.z, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
 
+func _get_player_world_position() -> Vector3:
+	for hero in heroes:
+		if bool(hero.get("player", false)):
+			var player_node := hero.get("node") as Node3D
+			if player_node != null:
+				return player_node.global_position
+	return Vector3(-15.0, 0.9, 15.0) * ARENA_SCALE
+
+
 func _update_camera_follow(delta: float) -> void:
 	if battlefield_camera == null:
 		return
-	# Smoothly move the view and zoom without moving the battlefield or following heroes.
-	var blend := 1.0 - exp(-delta * 10.0)
-	var target_position := CAMERA_FOLLOW_OFFSET + camera_pan_offset
+	# Keep the controlled Hero as the camera anchor. Manual drag offsets the
+	# viewing target, while the camera continues tracking the Hero's movement.
+	var blend := 1.0 - exp(-delta * 8.0)
+	var target := _get_player_world_position() + camera_pan_offset
+	var target_position := target + CAMERA_FOLLOW_OFFSET
 	battlefield_camera.position = battlefield_camera.position.lerp(target_position, blend)
-	battlefield_camera.look_at(camera_pan_offset, Vector3.UP)
+	battlefield_camera.look_at(target, Vector3.UP)
 	battlefield_camera.fov = lerpf(battlefield_camera.fov, camera_target_fov, blend)
 
 func _start_pinch_zoom() -> void:
