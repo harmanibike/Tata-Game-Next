@@ -72,6 +72,7 @@ var camera_target_fov := 52.0
 var camera_buttons: Array[Button] = []
 var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
+var forest_grass_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
 const TURRET_ATTACK_RANGE := 7.0
 const PLAYER_BASIC_ATTACK_RANGE := 3.8
@@ -233,9 +234,10 @@ func _process(delta: float) -> void:
 
 func _build_arena() -> void:
 	# Broad, landscape-oriented three-lane arena with diagonal bases.
-	_add_box("Outer battlefield ground", Vector3(0, -0.34, 0), Vector3(42, 0.65, 42), Color(0.11, 0.23, 0.15))
+	_add_box("Outer battlefield ground", Vector3(0, -0.34, 0), Vector3(42, 0.65, 42), Color(0.075, 0.14, 0.085))
 	_add_box("Stone arena rim", Vector3(0, 0.005, 0), Vector3(40.8, 0.16, 40.8), Color(0.24, 0.29, 0.24))
-	_add_box("Inner grass", Vector3(0, 0.105, 0), Vector3(39.8, 0.08, 39.8), Color(0.19, 0.39, 0.22))
+	var inner_grass := _add_box("Inner grass", Vector3(0, 0.105, 0), Vector3(39.8, 0.08, 39.8), Color(0.13, 0.24, 0.12))
+	inner_grass.material_override = _forest_grass_material()
 	# Three separate diagonal routes: Gold (lower), Mid and EXP (upper).
 	# Three parallel routes run diagonally between separate gates at each base.
 	# Draw the same canonical paths used by minion movement and turret placement.
@@ -265,7 +267,7 @@ func _build_arena() -> void:
 	for side in [-1.0,1.0]:
 		for i in range(5):
 			var p := Vector3(side * (5.5 + float(i % 2) * 2.0), 0.16, -13.0 + float(i) * 6.0)
-			_add_box("Jungle brush patch", p, Vector3(3.0,0.10,2.4), Color(0.075,0.22,0.11))
+			_add_box("Jungle brush patch", p, Vector3(3.0,0.10,2.4), Color(0.045,0.14,0.065))
 			_add_cylinder("Jungle boulder", p + Vector3(side*1.8,0.42,1.0), 0.62, 0.82, Color(0.34,0.37,0.30))
 	# Dense but lightweight tree clusters frame the jungle and outer edges.
 	var tree_positions: Array[Vector3] = [
@@ -342,10 +344,30 @@ func _lane_dirt_material() -> StandardMaterial3D:
 	texture.seamless = true
 	texture.noise = noise
 	lane_dirt_material = StandardMaterial3D.new()
-	lane_dirt_material.albedo_color = Color(0.72, 0.59, 0.39)
+	lane_dirt_material.albedo_color = Color(0.48, 0.34, 0.21)
+	lane_dirt_material.uv1_scale = Vector3(1.0, 1.0, 1.0)
 	lane_dirt_material.albedo_texture = texture
 	lane_dirt_material.roughness = 0.98
 	return lane_dirt_material
+
+func _forest_grass_material() -> StandardMaterial3D:
+	if forest_grass_material != null:
+		return forest_grass_material
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.11
+	noise.fractal_octaves = 4
+	var texture := NoiseTexture2D.new()
+	texture.width = 192
+	texture.height = 192
+	texture.seamless = true
+	texture.noise = noise
+	forest_grass_material = StandardMaterial3D.new()
+	forest_grass_material.albedo_color = Color(0.17, 0.29, 0.12)
+	forest_grass_material.albedo_texture = texture
+	forest_grass_material.roughness = 1.0
+	forest_grass_material.uv1_scale = Vector3(1.6, 1.0, 1.6)
+	return forest_grass_material
 
 func _create_organic_lane_mesh(a: Vector3, b: Vector3, width: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
