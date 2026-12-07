@@ -1623,7 +1623,7 @@ func _ai_weakest_ally(origin: Vector3, own_team: int) -> Dictionary:
 		if int(ally["team"]) != own_team or float(ally["hp"]) <= 0.0:
 			continue
 		var distance := origin.distance_to((ally["node"] as Node3D).position)
-		var ratio := float(ally["hp"]) / HERO_MAX_HP
+		var ratio := float(ally["hp"]) / maxf(float(ally.get("max_hp", HERO_MAX_HP)), 1.0)
 		if distance < 8.0 and ratio < lowest_ratio:
 			lowest_ratio = ratio
 			weakest = ally
@@ -1866,9 +1866,12 @@ func _apply_damage(target: Dictionary, amount: float) -> void:
 	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
 	if float(data["hp"]) <= 0.0:
 		var defeated_team := int(data.get("team", -1))
-		if defeated_team in [BLUE, RED]:
-			var xp_reward := 180.0 if target["kind"] == "hero" else (25.0 if target["kind"] == "minion" else (80.0 if target["kind"] == "neutral" else 100.0))
-			var gold_reward := 120 if target["kind"] == "hero" else (12 if target["kind"] == "minion" else (35 if target["kind"] == "neutral" else 80))
+		if target["kind"] == "neutral":
+			_award_nearby_team_progression(BLUE, (data["node"] as Node3D).global_position, 80.0, 35)
+			_award_nearby_team_progression(RED, (data["node"] as Node3D).global_position, 80.0, 35)
+		elif defeated_team in [BLUE, RED]:
+			var xp_reward := 180.0 if target["kind"] == "hero" else (25.0 if target["kind"] == "minion" else 100.0)
+			var gold_reward := 120 if target["kind"] == "hero" else (12 if target["kind"] == "minion" else 80)
 			_award_nearby_team_progression(1 - defeated_team, (data["node"] as Node3D).global_position, xp_reward, gold_reward)
 		if target["kind"] == "hero":
 			data["respawn"] = HERO_RESPAWN_TIME
