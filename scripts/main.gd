@@ -4,6 +4,8 @@ const BLUE := 0
 const RED := 1
 const HEROES_PER_TEAM := 5
 const HERO_MAX_HP := 400.0
+const HERO_MAX_LEVEL := 15
+const HERO_BASE_GOLD := 300
 const HERO_RESPAWN_TIME := 30.0
 const MINION_MAX_HP := 90.0
 const NEXUS_REGEN_PER_SECOND := 1.5
@@ -37,6 +39,7 @@ var wave_timer := 4.0
 var hud: Label
 var status_label: Label
 var player_hp_bar: ProgressBar
+var progression_label: Label
 var joystick_area: Control
 var attack_button: Button
 var skill_button: Button
@@ -421,7 +424,7 @@ func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name
 		var segment_length := sampled[i - 1].distance_to(sampled[i + 1]) + 0.10
 		var angle := atan2(tangent.x, tangent.z)
 		for side_sign in [-1.0, 1.0]:
-			var wall_center := sampled[i] + side * side_sign * wall_offset
+			var wall_center: Vector3 = sampled[i] + side * side_sign * wall_offset
 			lane_wall_segments.append({"center": wall_center, "tangent": tangent, "half_length": segment_length * 0.5 + 0.12, "half_width": 0.48})
 			var stone := MeshInstance3D.new()
 			stone.name = lane_name + " Lane Boundary Stone"
@@ -827,7 +830,14 @@ func _build_ui() -> void:
 	minimap_control = TacticalMinimap.new()
 	minimap_control.name = "InteractiveTacticalMinimap"
 	minimap_control.game = self
-	minimap_control.position = Vector2(18, 124)
+	progression_label = Label.new()
+	progression_label.name = "HeroProgressionLabel"
+	progression_label.position = Vector2(18, 116)
+	progression_label.add_theme_font_size_override("font_size", 14)
+	progression_label.add_theme_color_override("font_color", Color(1.0, 0.86, 0.38))
+	layer.add_child(progression_label)
+
+	minimap_control.position = Vector2(18, 144)
 	minimap_control.size = Vector2(146, 126)
 	minimap_control.custom_minimum_size = minimap_control.size
 	minimap_control.mouse_filter = Control.MOUSE_FILTER_STOP
@@ -1342,7 +1352,7 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 		player_attack_ring.name = "PlayerAttackRange"
 	heroes.append({
 		"node": body, "team": team, "player": is_player, "index": index,
-		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
+		"hp": HERO_MAX_HP, "max_hp": HERO_MAX_HP, "level": 1, "xp": 0.0, "gold": HERO_BASE_GOLD, "attack_bonus": 1.0, "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
 		"respawn": 0.0, "spawn": spawn,
 		"recall_time": 0.0, "recall_cooldown": 0.0,
 		"visual": visual, "left_arm": left_arm, "right_arm": right_arm,
@@ -1369,7 +1379,7 @@ func _update_heroes(delta: float) -> void:
 		if float(hero["hp"]) <= 0.0:
 			hero["respawn"] = float(hero["respawn"]) - delta
 			if float(hero["respawn"]) <= 0.0:
-				hero["hp"] = HERO_MAX_HP
+				hero["hp"] = float(hero.get("max_hp", HERO_MAX_HP))
 				(hero["node"] as Node3D).position = _base_safe_spawn(int(hero["team"]), int(hero["index"]))
 				(hero["node"] as Node3D).visible = true
 			continue
@@ -1385,7 +1395,7 @@ func _update_heroes(delta: float) -> void:
 		var previous_position := body.position
 		var home := (Vector3(-15.0, 0.9, 15.0) if int(hero["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)) * ARENA_SCALE
 		if body.global_position.distance_to(home) <= BASE_HEAL_RADIUS:
-			hero["hp"] = minf(HERO_MAX_HP, float(hero["hp"]) + BASE_HEAL_PER_SECOND * delta)
+			hero["hp"] = minf(float(hero.get("max_hp", HERO_MAX_HP)), float(hero["hp"]) + BASE_HEAL_PER_SECOND * delta)
 		if bool(hero["player"]):
 			if recall_requested and float(hero["recall_cooldown"]) <= 0.0 and float(hero["recall_time"]) <= 0.0:
 				hero["recall_time"] = RECALL_CHANNEL_TIME
@@ -1403,7 +1413,7 @@ func _update_heroes(delta: float) -> void:
 					hero["recall_time"] = maxf(0.0, float(hero["recall_time"]) - delta)
 					if float(hero["recall_time"]) <= 0.0:
 						body.position = _base_safe_spawn(int(hero["team"]), int(hero["index"]))
-						hero["hp"] = HERO_MAX_HP
+						hero["hp"] = float(hero.get("max_hp", HERO_MAX_HP))
 						hero["recall_cooldown"] = RECALL_COOLDOWN
 						if recall_button != null:
 							recall_button.text = "RECALL"
@@ -1490,7 +1500,7 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 			desired_range = 2.8
 			move_speed = 3.45
 	# Low-health heroes disengage toward their own base instead of feeding repeatedly.
-	var health_ratio := float(hero["hp"]) / HERO_MAX_HP
+	var health_ratio := float(hero["hp"]) / maxf(float(hero.get("max_hp", HERO_MAX_HP)), 1.0)
 	if health_ratio < (0.30 if role == 2 else 0.22):
 		var home := Vector3(-15.0, 0.9, 15.0) if team == BLUE else Vector3(15.0, 0.9, -15.0)
 		var retreat := home - body.position
@@ -1543,13 +1553,13 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 			hero["ultimate_cd"] = 36.0
 	var attack_range := 2.7 if role in [0, 2, 4] else (8.0 if role == 1 else 9.5)
 	if distance <= attack_range and float(hero["cooldown"]) <= 0.0:
-		var damage := 18.0
+		var damage := 18.0 * float(hero.get("attack_bonus", 1.0))
 		if role == 0:
-			damage = 22.0
+			damage = 22.0 * float(hero.get("attack_bonus", 1.0))
 		elif role == 3:
-			damage = 16.0
+			damage = 16.0 * float(hero.get("attack_bonus", 1.0))
 		elif role == 4 and is_hero_target:
-			damage = 26.0
+			damage = 26.0 * float(hero.get("attack_bonus", 1.0))
 		_apply_damage(target, damage)
 		hero["cooldown"] = 0.82 if role != 3 else 0.95
 
@@ -1663,7 +1673,7 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
 	if distance > reach:
 		return false
 	if role == 2 and not ultimate:
-		hero["hp"] = minf(HERO_MAX_HP, float(hero["hp"]) + 32.0)
+		hero["hp"] = minf(float(hero.get("max_hp", HERO_MAX_HP)), float(hero["hp"]) + 32.0)
 	if radius > 0.0:
 		var targets: Array[Dictionary] = []
 		for enemy in heroes:
@@ -1677,9 +1687,9 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
 		if targets.is_empty():
 			targets.append(target)
 		for hit in targets:
-			_apply_damage(hit, (34.0 if hit["kind"] == "hero" else 38.0) * power)
+			_apply_damage(hit, (34.0 if hit["kind"] == "hero" else 38.0) * power * float(hero.get("attack_bonus", 1.0)))
 	else:
-		_apply_damage(target, (34.0 if target["kind"] == "hero" else 38.0) * power)
+		_apply_damage(target, (34.0 if target["kind"] == "hero" else 38.0) * power * float(hero.get("attack_bonus", 1.0)))
 	return true
 
 
@@ -1699,7 +1709,7 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 		return
 	_fire_laser(body.global_position + Vector3(0, 0.82, 0), target_node.global_position + Vector3(0, 0.72, 0), int(hero["team"]))
 	var base_damage := 26.0 if target["kind"] == "hero" else 30.0
-	_apply_damage(target, base_damage * multiplier)
+	_apply_damage(target, base_damage * multiplier * float(hero.get("attack_bonus", 1.0)))
 	hero["cooldown"] = 0.70
 	hero["attack_pulse"] = 0.20
 
@@ -1823,6 +1833,29 @@ func _is_hero_in_safe_base(hero_data: Dictionary) -> bool:
 	var base_position := (Vector3(-15.0, 0.9, 15.0) if int(hero_data["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)) * ARENA_SCALE
 	return Vector2(hero_node.global_position.x, hero_node.global_position.z).distance_to(Vector2(base_position.x, base_position.z)) <= BASE_HEAL_RADIUS
 
+func _xp_needed_for_level(level: int) -> float:
+	return 100.0 + float(maxi(level - 1, 0)) * 55.0
+
+func _award_nearby_team_progression(team: int, defeated_position: Vector3, xp_reward: float, gold_reward: int) -> void:
+	# Share rewards with allied heroes close enough to participate in the fight.
+	for hero in heroes:
+		if int(hero["team"]) != team or float(hero["hp"]) <= 0.0:
+			continue
+		var hero_node := hero["node"] as Node3D
+		if hero_node.global_position.distance_to(defeated_position) > 12.0 * ARENA_SCALE:
+			continue
+		hero["gold"] = int(hero.get("gold", HERO_BASE_GOLD)) + gold_reward
+		if int(hero.get("level", 1)) >= HERO_MAX_LEVEL:
+			continue
+		hero["xp"] = float(hero.get("xp", 0.0)) + xp_reward
+		while int(hero["level"]) < HERO_MAX_LEVEL and float(hero["xp"]) >= _xp_needed_for_level(int(hero["level"])):
+			hero["xp"] = float(hero["xp"]) - _xp_needed_for_level(int(hero["level"]))
+			hero["level"] = int(hero["level"]) + 1
+			var new_max_hp := HERO_MAX_HP + float(int(hero["level"]) - 1) * 18.0
+			hero["max_hp"] = new_max_hp
+			hero["hp"] = minf(new_max_hp, float(hero["hp"]) + 45.0)
+			hero["attack_bonus"] = 1.0 + float(int(hero["level"]) - 1) * 0.035
+
 func _apply_damage(target: Dictionary, amount: float) -> void:
 	var data: Dictionary = target["data"]
 	if target["kind"] == "hero":
@@ -1832,6 +1865,11 @@ func _apply_damage(target: Dictionary, amount: float) -> void:
 			data["recall_time"] = 0.0
 	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
 	if float(data["hp"]) <= 0.0:
+		var defeated_team := int(data.get("team", -1))
+		if defeated_team in [BLUE, RED]:
+			var xp_reward := 180.0 if target["kind"] == "hero" else (25.0 if target["kind"] == "minion" else (80.0 if target["kind"] == "neutral" else 100.0))
+			var gold_reward := 120 if target["kind"] == "hero" else (12 if target["kind"] == "minion" else (35 if target["kind"] == "neutral" else 80))
+			_award_nearby_team_progression(1 - defeated_team, (data["node"] as Node3D).global_position, xp_reward, gold_reward)
 		if target["kind"] == "hero":
 			data["respawn"] = HERO_RESPAWN_TIME
 			(data["node"] as Node3D).visible = false
@@ -2221,7 +2259,10 @@ func _update_ui() -> void:
 			else:
 				red_alive += 1
 	var player := heroes[0]
+	player_hp_bar.max_value = float(player.get("max_hp", HERO_MAX_HP))
 	player_hp_bar.value = float(player["hp"])
+	if progression_label != null:
+		progression_label.text = "LV %d  •  XP %.0f/%.0f  •  GOLD %d" % [int(player.get("level", 1)), float(player.get("xp", 0.0)), _xp_needed_for_level(int(player.get("level", 1))), int(player.get("gold", HERO_BASE_GOLD))]
 	if float(player["hp"]) <= 0.0:
 		status_label.text = "HERO TUMBANG • BANGKIT DALAM %02d DETIK" % int(ceil(float(player["respawn"])))
 	else:
