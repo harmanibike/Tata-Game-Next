@@ -2800,15 +2800,34 @@ func _add_team_base_light(pos: Vector3, tint: Color) -> void:
 	glow.shadow_enabled = false
 	battlefield_root.add_child(glow)
 
-func _water_material() -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = Color(0.035,0.34,0.52,0.92)
-	material.metallic = 0.28
-	material.roughness = 0.22
-	material.emission_enabled = true
-	material.emission = Color(0.015,0.16,0.24)
-	material.emission_energy_multiplier = 0.38
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+func _water_material() -> ShaderMaterial:
+	# Lightweight animated river shader: layered current lines, soft ripples,
+	# shallow turquoise highlights and darker depth toward the channel center.
+	var shader := Shader.new()
+	shader.code = """
+shader_type spatial;
+render_mode blend_mix, depth_prepass_alpha, cull_disabled;
+
+void fragment() {
+	vec2 uv = UV;
+	float flow_a = sin(uv.y * 30.0 - TIME * 1.45 + sin(uv.x * 13.0 + TIME * 0.55) * 0.65);
+	float flow_b = sin(uv.y * 17.0 - TIME * 0.92 + uv.x * 8.0);
+	float ripple = sin(length((uv - vec2(0.5, 0.5)) * vec2(1.0, 1.8)) * 42.0 - TIME * 1.8);
+	float shimmer = clamp(flow_a * 0.10 + flow_b * 0.07 + ripple * 0.035, -0.16, 0.20);
+	float bank_light = smoothstep(0.50, 0.22, abs(uv.x - 0.5));
+	vec3 deep_water = vec3(0.012, 0.16, 0.25);
+	vec3 shallow_water = vec3(0.035, 0.39, 0.52);
+	vec3 water_color = mix(deep_water, shallow_water, bank_light * 0.72 + 0.12);
+	water_color += vec3(0.10, 0.22, 0.24) * max(shimmer, 0.0);
+	ALBEDO = water_color;
+	ROUGHNESS = 0.24;
+	METALLIC = 0.12;
+	EMISSION = vec3(0.005, 0.045, 0.065) + max(shimmer, 0.0) * vec3(0.012, 0.045, 0.055);
+	ALPHA = 0.94;
+}
+"""
+	var material := ShaderMaterial.new()
+	material.shader = shader
 	return material
 
 func _emissive_material(tint: Color, energy: float) -> StandardMaterial3D:
