@@ -3,9 +3,9 @@ extends Node3D
 const BLUE := 0
 const RED := 1
 const HEROES_PER_TEAM := 5
-const HERO_MAX_HP := 160.0
+const HERO_MAX_HP := 400.0
 const HERO_RESPAWN_TIME := 30.0
-const MINION_MAX_HP := 42.0
+const MINION_MAX_HP := 90.0
 
 var battlefield_root: Node3D
 var heroes: Array[Dictionary] = []
@@ -739,7 +739,7 @@ func _build_jungle_camps() -> void:
 func _build_bases() -> void:
 	var blue_core := _add_cylinder("Blue Nexus", Vector3(-15.0,0.90,15.0), 1.9, 1.7, Color(0.10,0.43,1.0))
 	var red_core := _add_cylinder("Red Nexus", Vector3(15.0,0.90,-15.0), 1.9, 1.7, Color(1.0,0.18,0.12))
-	var blue_data := {"node":blue_core,"team":BLUE,"hp":900.0,"max_hp":900.0,"kind":"nexus","name":"Blue Nexus"}
+	var blue_data := {"node":blue_core,"team":BLUE,"hp":1500.0,"max_hp":1500.0,"kind":"nexus","name":"Blue Nexus"}
 	var red_data := {"node":red_core,"team":RED,"hp":900.0,"max_hp":900.0,"kind":"nexus","name":"Red Nexus"}
 	blue_data["hp_fill"] = _create_unit_hp_bar(blue_core,1.65,2.45)
 	red_data["hp_fill"] = _create_unit_hp_bar(red_core,1.65,2.45)
@@ -1530,13 +1530,13 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 			hero["ultimate_cd"] = 36.0
 	var attack_range := 2.7 if role in [0, 2, 4] else (8.0 if role == 1 else 9.5)
 	if distance <= attack_range and float(hero["cooldown"]) <= 0.0:
-		var damage := 14.0
+		var damage := 18.0
 		if role == 0:
-			damage = 17.0
+			damage = 22.0
 		elif role == 3:
-			damage = 13.0
+			damage = 16.0
 		elif role == 4 and is_hero_target:
-			damage = 21.0
+			damage = 26.0
 		_apply_damage(target, damage)
 		hero["cooldown"] = 0.82 if role != 3 else 0.95
 
@@ -1685,9 +1685,9 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 	if body.global_position.distance_to(target_node.global_position) > attack_range:
 		return
 	_fire_laser(body.global_position + Vector3(0, 0.82, 0), target_node.global_position + Vector3(0, 0.72, 0), int(hero["team"]))
-	var base_damage := 22.0 if target["kind"] == "hero" else 26.0
+	var base_damage := 26.0 if target["kind"] == "hero" else 30.0
 	_apply_damage(target, base_damage * multiplier)
-	hero["cooldown"] = 0.65
+	hero["cooldown"] = 0.70
 	hero["attack_pulse"] = 0.20
 
 func _nearest_unit_target(origin: Vector3, own_team: int) -> Dictionary:
@@ -1920,7 +1920,7 @@ func _update_minions(delta: float) -> void:
 		var attack_range := 2.1 * ARENA_SCALE
 		if not target.is_empty() and body.global_position.distance_to((target["node"] as Node3D).global_position) <= attack_range:
 			if float(minion["cooldown"]) <= 0.0:
-				_apply_damage(target, 8.0 if target["kind"] == "minion" else 12.0)
+				_apply_damage(target, 10.0 if target["kind"] == "minion" else (8.0 if target["kind"] == "hero" else 12.0))
 				minion["cooldown"] = 1.15
 		else:
 			# Advance only along this minion's Gold / Mid / EXP spline.
@@ -2015,7 +2015,7 @@ func _add_turret(pos: Vector3, team: int, lane_id: int) -> void:
 	body.add_child(crystal)
 	var range_ring := _create_range_ring(body, TURRET_ATTACK_RANGE, Color(1.0, 0.24, 0.16, 0.48))
 	range_ring.name = "TurretAttackRange"
-	var turret_data := {"node": body, "team": team, "lane_id": lane_id, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret", "range_ring": range_ring}
+	var turret_data := {"node": body, "team": team, "lane_id": lane_id, "hp": 650.0, "max_hp": 650.0, "cooldown": 0.0, "kind": "turret", "name": "Turret", "range_ring": range_ring}
 	turret_data["hp_fill"] = _create_unit_hp_bar(body, 3.25, 1.55)
 	turret_data["hp_bar_width"] = 1.55
 	turrets.append(turret_data)
@@ -2053,8 +2053,8 @@ func _update_turrets(delta: float) -> void:
 		if not target.is_empty() and float(turret["cooldown"]) <= 0.0:
 			var target_node := target["node"] as Node3D
 			_fire_laser(body.global_position + Vector3(0, 2.78, 0), target_node.global_position + Vector3(0, 0.75, 0), int(turret["team"]))
-			_apply_damage(target, 16.0 if target["kind"] == "minion" else 20.0)
-			turret["cooldown"] = 1.4
+			_apply_damage(target, 18.0 if target["kind"] == "minion" else 32.0)
+			turret["cooldown"] = 1.35
 
 func _fire_laser(from: Vector3, to: Vector3, team: int) -> void:
 	# Attack positions arrive in world space; convert them before parenting
