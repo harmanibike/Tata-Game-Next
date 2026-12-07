@@ -73,6 +73,8 @@ var camera_buttons: Array[Button] = []
 var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
 var forest_grass_material: StandardMaterial3D
+var stone_surface_material: StandardMaterial3D
+var rock_surface_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
 var enemy_fog_overlay: MeshInstance3D
 var enemy_area_revealed := false
@@ -356,43 +358,73 @@ func _build_arena() -> void:
 	]:
 		_add_ground_fern(detail_pos)
 
+func _make_surface_noise(frequency: float, octaves: int, normal_map: bool = false) -> NoiseTexture2D:
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = frequency
+	noise.fractal_octaves = octaves
+	noise.fractal_lacunarity = 2.1
+	noise.fractal_gain = 0.48
+	var texture := NoiseTexture2D.new()
+	texture.width = 256
+	texture.height = 256
+	texture.seamless = true
+	texture.generate_mipmaps = true
+	texture.noise = noise
+	texture.as_normal_map = normal_map
+	texture.bump_strength = 0.22
+	return texture
+
 func _lane_dirt_material() -> StandardMaterial3D:
 	if lane_dirt_material != null:
 		return lane_dirt_material
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.075
-	noise.fractal_octaves = 3
-	var texture := NoiseTexture2D.new()
-	texture.width = 192
-	texture.height = 192
-	texture.seamless = true
-	texture.noise = noise
 	lane_dirt_material = StandardMaterial3D.new()
-	lane_dirt_material.albedo_color = Color(0.48, 0.34, 0.21)
-	lane_dirt_material.uv1_scale = Vector3(1.0, 1.0, 1.0)
-	lane_dirt_material.albedo_texture = texture
-	lane_dirt_material.roughness = 0.98
+	lane_dirt_material.albedo_color = Color(0.62, 0.48, 0.31)
+	lane_dirt_material.albedo_texture = _make_surface_noise(0.095, 4)
+	lane_dirt_material.normal_enabled = true
+	lane_dirt_material.normal_texture = _make_surface_noise(0.095, 4, true)
+	lane_dirt_material.uv1_scale = Vector3(2.2, 1.0, 2.2)
+	lane_dirt_material.roughness = 0.96
+	lane_dirt_material.metallic = 0.0
 	return lane_dirt_material
 
 func _forest_grass_material() -> StandardMaterial3D:
 	if forest_grass_material != null:
 		return forest_grass_material
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-	noise.frequency = 0.11
-	noise.fractal_octaves = 4
-	var texture := NoiseTexture2D.new()
-	texture.width = 192
-	texture.height = 192
-	texture.seamless = true
-	texture.noise = noise
 	forest_grass_material = StandardMaterial3D.new()
-	forest_grass_material.albedo_color = Color(0.17, 0.29, 0.12)
-	forest_grass_material.albedo_texture = texture
+	forest_grass_material.albedo_color = Color(0.31, 0.43, 0.19)
+	forest_grass_material.albedo_texture = _make_surface_noise(0.16, 5)
+	forest_grass_material.normal_enabled = true
+	forest_grass_material.normal_texture = _make_surface_noise(0.16, 5, true)
+	forest_grass_material.uv1_scale = Vector3(2.8, 1.0, 2.8)
 	forest_grass_material.roughness = 1.0
-	forest_grass_material.uv1_scale = Vector3(1.6, 1.0, 1.6)
+	forest_grass_material.metallic = 0.0
 	return forest_grass_material
+
+func _stone_surface_material() -> StandardMaterial3D:
+	if stone_surface_material != null:
+		return stone_surface_material
+	stone_surface_material = StandardMaterial3D.new()
+	stone_surface_material.albedo_color = Color(0.58, 0.57, 0.52)
+	stone_surface_material.albedo_texture = _make_surface_noise(0.12, 4)
+	stone_surface_material.normal_enabled = true
+	stone_surface_material.normal_texture = _make_surface_noise(0.12, 4, true)
+	stone_surface_material.uv1_scale = Vector3(2.4, 1.0, 2.4)
+	stone_surface_material.roughness = 0.94
+	stone_surface_material.metallic = 0.0
+	return stone_surface_material
+
+func _rock_surface_material() -> StandardMaterial3D:
+	if rock_surface_material != null:
+		return rock_surface_material
+	rock_surface_material = StandardMaterial3D.new()
+	rock_surface_material.albedo_color = Color(0.48, 0.47, 0.43)
+	rock_surface_material.albedo_texture = _make_surface_noise(0.22, 5)
+	rock_surface_material.normal_enabled = true
+	rock_surface_material.normal_texture = _make_surface_noise(0.22, 5, true)
+	rock_surface_material.uv1_scale = Vector3(1.8, 1.8, 1.8)
+	rock_surface_material.roughness = 0.99
+	return rock_surface_material
 
 func _create_organic_lane_mesh(a: Vector3, b: Vector3, width: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
@@ -650,7 +682,7 @@ func _add_rock(pos: Vector3, scale_factor: float, tint: Color) -> void:
 	rock.position = pos + Vector3(0, 0.38 * scale_factor, 0)
 	rock.scale = Vector3(1.25, 0.82, 0.92)
 	rock.rotation.y = float(int(absf(pos.x * 13.0 + pos.z * 7.0)) % 9) * 0.31
-	rock.material_override = _material(tint)
+	rock.material_override = _rock_surface_material()
 	battlefield_root.add_child(rock)
 
 func _add_base_gate(pos: Vector3, tint: Color) -> void:
@@ -834,8 +866,10 @@ func _add_spawn_courtyard(team: int) -> void:
 	var center := base + rear * 3.25
 	var team_tint := Color(0.12, 0.38, 0.72) if team == BLUE else Color(0.62, 0.20, 0.16)
 	var courtyard := _add_cylinder("Hero Spawn Courtyard", center + Vector3(0.0, 0.17, 0.0), 3.85, 0.24, Color(0.31, 0.34, 0.34))
+	(courtyard as MeshInstance3D).material_override = _stone_surface_material()
 	courtyard.scale = Vector3(1.12, 1.0, 1.12)
 	var inner_floor := _add_cylinder("Spawn Courtyard Inner Floor", center + Vector3(0.0, 0.30, 0.0), 3.35, 0.10, Color(0.43, 0.43, 0.38))
+	(inner_floor as MeshInstance3D).material_override = _stone_surface_material()
 	inner_floor.scale = Vector3(1.12, 1.0, 1.12)
 	var rim := MeshInstance3D.new()
 	rim.name = "Curved Spawn Courtyard Rim"
@@ -846,7 +880,7 @@ func _add_spawn_courtyard(team: int) -> void:
 	rim.position = center + Vector3(0.0, 0.43, 0.0)
 	rim.rotation.x = PI * 0.5
 	rim.scale = Vector3(1.12, 1.12, 1.0)
-	rim.material_override = _material(team_tint.lightened(0.18))
+	rim.material_override = _stone_surface_material()
 	battlefield_root.add_child(rim)
 	for index in range(5):
 		var lateral := float(index - 2) * 0.92
@@ -2696,7 +2730,7 @@ func _add_box(label: String, pos: Vector3, dimensions: Vector3, tint: Color) -> 
 	mesh.size = dimensions
 	item.mesh = mesh
 	item.position = pos
-	item.material_override = _material(tint)
+	item.material_override = _stone_surface_material() if label.contains("Stone") or label.contains("stone") else _material(tint)
 	battlefield_root.add_child(item)
 	return item
 
