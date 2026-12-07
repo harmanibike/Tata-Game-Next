@@ -1195,35 +1195,163 @@ func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
 
 func _ai_hero(hero: Dictionary, delta: float) -> void:
 	var body: Node3D = hero["node"]
-	# AI keeps a role-appropriate distance instead of walking into melee range.
-	var target := _nearest_unit_target(body.position, int(hero["team"]))
-	if target.is_empty():
-		target = _nearest_target(body.position, int(hero["team"]), true)
+	var team := int(hero["team"])
+	var role := int(hero["index"])
+	var lane_id := 1
+	match role:
+		0: lane_id = 2 # Warrior: EXP lane frontline.
+		1: lane_id = 1 # Mage: Mid lane burst and wave clear.
+		2: lane_id = 1 # Guardian: roam and protect teammates.
+		3: lane_id = 0 # Ranger: Gold lane farming and turret pressure.
+		4: lane_id = 0 # Assassin: jungle routes and enemy backline.
+	var target := _ai_choose_target(hero, lane_id)
+	var desired_range := 2.7
+	var move_speed := 3.0
+	match role:
+		0:
+			desired_range = 2.6
+			move_speed = 3.15
+		1:
+			desired_range = 6.5
+			move_speed = 2.8
+		2:
+			desired_range = 3.8
+			move_speed = 2.9
+		3:
+			desired_range = 8.0
+			move_speed = 2.75
+		4:
+			desired_range = 2.8
+			move_speed = 3.45
+	# Low-health heroes disengage toward their own base instead of feeding repeatedly.
+	var health_ratio := float(hero["hp"]) / HERO_MAX_HP
+	if health_ratio < (0.30 if role == 2 else 0.22):
+		var home := Vector3(-15.0, 0.9, 15.0) if team == BLUE else Vector3(15.0, 0.9, -15.0)
+		var retreat := home - body.position
+		retreat.y = 0.0
+		if retreat.length() > 1.0:
+			body.position += retreat.normalized() * move_speed * 1.25 * delta
+		return
 	if target.is_empty():
 		return
 	var target_node: Node3D = target["node"]
 	var direction := target_node.global_position - body.global_position
 	direction.y = 0.0
 	var distance := direction.length()
-	var role := int(hero["index"])
-	var preferred_range := 2.5
+	# Guardian stays close to a threatened ally; ranged roles kite instead of face-tanking.
+	if role == 2:
+		var ally := _ai_weakest_ally(body.position, team)
+		if not ally.is_empty() and distance > 5.0:
+			var ally_node: Node3D = ally["node"]
+			var support_direction := ally_node.global_position - body.global_position
+			support_direction.y = 0.0
+			if support_direction.length() > 2.8:
+				body.position += support_direction.normalized() * move_speed * delta
+		elif distance > desired_range:
+			body.position += direction.normalized() * move_speed * delta
+	elif role in [1, 3] and distance < desired_range * 0.62:
+		body.position -= direction.normalized() * move_speed * 0.85 * delta
+	elif distance > desired_range:
+		body.position += direction.normalized() * move_speed * delta
+	# Role-specific ability timing: mage/ranger engage from range, assassin saves burst for heroes.
+	var is_hero_target := target.get("kind", "") == "hero"
+	var skill_range := 5.5
+	var ultimate_range := 7.0
 	if role == 1:
-		preferred_range = 7.0
+		skill_range = 8.0
+		ultimate_range = 10.0
 	elif role == 3:
-		preferred_range = 9.0
+		skill_range = 10.0
+		ultimate_range = 14.0
+	elif role == 2:
+		skill_range = 5.0
+		ultimate_range = 6.0
 	elif role == 4:
-		preferred_range = 3.8
-	if distance > preferred_range:
-		body.position += direction.normalized() * 2.8 * delta
-	if float(hero["skill_cd"]) <= 0.0 and distance <= (8.0 if role == 1 else (10.0 if role == 3 else 5.5)):
+		skill_range = 6.0
+		ultimate_range = 7.0
+	if float(hero["skill_cd"]) <= 0.0 and distance <= skill_range and (role != 4 or is_hero_target):
 		if _cast_hero_ability(hero, false):
-			hero["skill_cd"] = 8.0
-	if float(hero["ultimate_cd"]) <= 0.0 and distance <= (10.0 if role == 1 else (14.0 if role == 3 else 7.0)):
+			hero["skill_cd"] = 7.5
+	if float(hero["ultimate_cd"]) <= 0.0 and distance <= ultimate_range and (is_hero_target or role == 2 or role == 1):
 		if _cast_hero_ability(hero, true):
-			hero["ultimate_cd"] = 40.0
-	if distance <= 2.6 and float(hero["cooldown"]) <= 0.0:
-		_apply_damage(target, 14.0 if target["kind"] == "hero" else 17.0)
-		hero["cooldown"] = 0.9
+			hero["ultimate_cd"] = 36.0
+	var attack_range := 2.7 if role in [0, 2, 4] else (8.0 if role == 1 else 9.5)
+	if distance <= attack_range and float(hero["cooldown"]) <= 0.0:
+		var damage := 14.0
+		if role == 0:
+			damage = 17.0
+		elif role == 3:
+			damage = 13.0
+		elif role == 4 and is_hero_target:
+			damage = 21.0
+		_apply_damage(target, damage)
+		hero["cooldown"] = 0.82 if role != 3 else 0.95
+
+
+func _ai_choose_target(hero: Dictionary, lane_id: int) -> Dictionary:
+	var body: Node3D = hero["node"]
+	var team := int(hero["team"])
+	var role := int(hero["index"])
+	var best: Dictionary = {}
+	var best_score := 99999.0
+	for enemy in heroes:
+		if int(enemy["team"]) == team or float(enemy["hp"]) <= 0.0:
+			continue
+		var enemy_node := enemy["node"] as Node3D
+		var distance := body.position.distance_to(enemy_node.position)
+		var score := distance
+		if role == 4:
+			score -= 5.0 # Assassin actively seeks exposed enemy heroes.
+		elif role == 2:
+			score -= 2.5 # Guardian peels for nearby allies.
+		elif role == 0:
+			score -= 1.5
+		if score < best_score and distance < (15.0 if role == 4 else 11.0):
+			best_score = score
+			best = {"kind": "hero", "node": enemy_node, "data": enemy}
+	# Attack enemy minions on the assigned lane to create a real push window.
+	for minion in minions:
+		if int(minion["team"]) == team or int(minion["lane_id"]) != lane_id or float(minion["hp"]) <= 0.0:
+			continue
+		var minion_node := minion["node"] as Node3D
+		var distance := body.position.distance_to(minion_node.position)
+		var score := distance + (0.0 if best.is_empty() else 2.0)
+		if score < best_score:
+			best_score = score
+			best = {"kind": "minion", "node": minion_node, "data": minion}
+	# Assassin periodically clears neutral camps when no nearby fight is available.
+	if role == 4 and best_score > 8.0:
+		for monster in neutral_monsters:
+			if float(monster["hp"]) <= 0.0:
+				continue
+			var monster_node := monster["node"] as Node3D
+			var distance := body.position.distance_to(monster_node.position)
+			if distance < best_score:
+				best_score = distance
+				best = {"kind": "neutral", "node": monster_node, "data": monster}
+	# Lane roles help siege the correct turret, then the Nexus, rather than wandering randomly.
+	var push_target := _lane_push_target(team, lane_id)
+	if not push_target.is_empty():
+		var push_node: Node3D = push_target["node"]
+		var push_distance := body.position.distance_to(push_node.position)
+		var siege_score := push_distance + (4.0 if not best.is_empty() else 0.0)
+		if siege_score < best_score or best.is_empty():
+			best = push_target
+	return best
+
+
+func _ai_weakest_ally(origin: Vector3, own_team: int) -> Dictionary:
+	var weakest: Dictionary = {}
+	var lowest_ratio := 1.1
+	for ally in heroes:
+		if int(ally["team"]) != own_team or float(ally["hp"]) <= 0.0:
+			continue
+		var distance := origin.distance_to((ally["node"] as Node3D).position)
+		var ratio := float(ally["hp"]) / HERO_MAX_HP
+		if distance < 8.0 and ratio < lowest_ratio:
+			lowest_ratio = ratio
+			weakest = ally
+	return weakest
 
 
 func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
