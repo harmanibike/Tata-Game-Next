@@ -74,7 +74,7 @@ var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
 var forest_grass_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
-const TURRET_ATTACK_RANGE := 7.0
+const TURRET_ATTACK_RANGE := 5.5
 const PLAYER_BASIC_ATTACK_RANGE := 3.8
 const CAMERA_FOLLOW_OFFSET := Vector3(33.75, 59.4, 33.75)
 const CAMERA_INTRO_DURATION := 2.8
@@ -800,10 +800,15 @@ func _build_bases() -> void:
 	structures.append(red_data)
 
 func _build_turrets() -> void:
-	# Two defensive lines per route, placed along the actual curved lane geometry.
+	# Three defensive layers per lane and team: one base guard plus two lane turrets.
+	# Every position follows the same curved lane geometry used by minions.
 	for lane_id in range(3):
-		_add_turret(_lane_point(lane_id, 0.30), BLUE, lane_id)
-		_add_turret(_lane_point(lane_id, 0.70), RED, lane_id)
+		_add_turret(_lane_point(lane_id, 0.12), BLUE, lane_id) # Blue base guard
+		_add_turret(_lane_point(lane_id, 0.30), BLUE, lane_id) # Blue inner lane
+		_add_turret(_lane_point(lane_id, 0.43), BLUE, lane_id) # Blue outer lane
+		_add_turret(_lane_point(lane_id, 0.57), RED, lane_id) # Red outer lane
+		_add_turret(_lane_point(lane_id, 0.70), RED, lane_id) # Red inner lane
+		_add_turret(_lane_point(lane_id, 0.88), RED, lane_id) # Red base guard
 
 
 func _build_camera() -> void:
