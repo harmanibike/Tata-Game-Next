@@ -1779,10 +1779,31 @@ func _update_unit_health_bars() -> void:
 		var ratio := clampf(float(unit["hp"]) / max_hp, 0.0, 1.0)
 		fill.scale.x = ratio
 		fill.position.x = -(width - 0.035) * (1.0 - ratio) * 0.5
-		fill.visible = ratio > 0.0 and (unit["node"] as Node3D).visible
+		var should_show := ratio > 0.0 and (unit["node"] as Node3D).visible
+		# Turret HP is shown only while an enemy enters its effective attack range.
+		if String(unit.get("kind", "")) == "turret":
+			should_show = should_show and _has_enemy_in_turret_range(unit)
+		fill.visible = should_show
 		var material := fill.material_override as StandardMaterial3D
 		if material != null:
 			material.albedo_color = Color(0.18, 0.88, 0.30)
+
+func _has_enemy_in_turret_range(turret: Dictionary) -> bool:
+	var body := turret["node"] as Node3D
+	var max_distance := TURRET_ATTACK_RANGE * ARENA_SCALE
+	for enemy_minion in minions:
+		if int(enemy_minion["team"]) == int(turret["team"]) or int(enemy_minion["lane_id"]) != int(turret["lane_id"]) or float(enemy_minion["hp"]) <= 0.0:
+			continue
+		var enemy_node := enemy_minion["node"] as Node3D
+		if Vector2(body.global_position.x, body.global_position.z).distance_to(Vector2(enemy_node.global_position.x, enemy_node.global_position.z)) <= max_distance:
+			return true
+	for enemy_hero in heroes:
+		if int(enemy_hero["team"]) == int(turret["team"]) or float(enemy_hero["hp"]) <= 0.0 or _is_hero_in_safe_base(enemy_hero):
+			continue
+		var enemy_node := enemy_hero["node"] as Node3D
+		if Vector2(body.global_position.x, body.global_position.z).distance_to(Vector2(enemy_node.global_position.x, enemy_node.global_position.z)) <= max_distance:
+			return true
+	return false
 
 func _is_hero_in_safe_base(hero_data: Dictionary) -> bool:
 	var hero_node := hero_data["node"] as Node3D
