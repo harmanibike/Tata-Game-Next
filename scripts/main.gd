@@ -63,12 +63,12 @@ var boot_overlay: CanvasLayer
 var boot_status_label: Label
 var active_touches: Dictionary = {}
 var pinch_start_distance := 0.0
-var pinch_start_fov := 38.0
+var pinch_start_fov := 36.0
 var camera_pan_touch := -1
 var camera_pan_last := Vector2.ZERO
 var camera_pan_offset := Vector3.ZERO
 var camera_pan_mouse := false
-var camera_target_fov := 38.0
+var camera_target_fov := 36.0
 var camera_buttons: Array[Button] = []
 var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
@@ -83,7 +83,7 @@ const DESTROYED_TURRET_VISION_RADIUS := 5.6
 const FOG_TILE_SIZE := 1.25
 const TURRET_ATTACK_RANGE := 5.5
 const PLAYER_BASIC_ATTACK_RANGE := 3.8
-const CAMERA_FOLLOW_OFFSET := Vector3(24.3, 42.8, 24.3)
+const CAMERA_FOLLOW_OFFSET := Vector3(20.0, 35.0, 20.0)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
 const CAMERA_PAN_SPEED := 0.045
@@ -813,6 +813,8 @@ func _update_nexus_regeneration(delta: float) -> void:
 
 
 func _build_bases() -> void:
+	_add_spawn_courtyard(BLUE)
+	_add_spawn_courtyard(RED)
 	var blue_core := _add_cylinder("Blue Nexus", Vector3(-15.0,0.90,15.0), 1.9, 1.7, Color(0.10,0.43,1.0))
 	var red_core := _add_cylinder("Red Nexus", Vector3(15.0,0.90,-15.0), 1.9, 1.7, Color(1.0,0.18,0.12))
 	var blue_data := {"node":blue_core,"team":BLUE,"hp":1500.0,"max_hp":1500.0,"kind":"nexus","name":"Blue Nexus"}
@@ -823,6 +825,38 @@ func _build_bases() -> void:
 	red_data["hp_bar_width"] = 2.45
 	structures.append(blue_data)
 	structures.append(red_data)
+
+func _add_spawn_courtyard(team: int) -> void:
+	# A broad circular stone courtyard sits safely behind each Nexus.
+	# Its curved rim and five glowing spawn marks form a clear Hero arrival area.
+	var base := Vector3(-15.0, 0.0, 15.0) if team == BLUE else Vector3(15.0, 0.0, -15.0)
+	var rear := Vector3(-1.0, 0.0, 1.0).normalized() if team == BLUE else Vector3(1.0, 0.0, -1.0).normalized()
+	var center := base + rear * 3.25
+	var team_tint := Color(0.12, 0.38, 0.72) if team == BLUE else Color(0.62, 0.20, 0.16)
+	var courtyard := _add_cylinder("Hero Spawn Courtyard", center + Vector3(0.0, 0.17, 0.0), 3.85, 0.24, Color(0.31, 0.34, 0.34))
+	courtyard.scale = Vector3(1.12, 1.0, 1.12)
+	var inner_floor := _add_cylinder("Spawn Courtyard Inner Floor", center + Vector3(0.0, 0.30, 0.0), 3.35, 0.10, Color(0.43, 0.43, 0.38))
+	inner_floor.scale = Vector3(1.12, 1.0, 1.12)
+	var rim := MeshInstance3D.new()
+	rim.name = "Curved Spawn Courtyard Rim"
+	var rim_mesh := TorusMesh.new()
+	rim_mesh.inner_radius = 3.55
+	rim_mesh.outer_radius = 3.82
+	rim.mesh = rim_mesh
+	rim.position = center + Vector3(0.0, 0.43, 0.0)
+	rim.rotation.x = PI * 0.5
+	rim.scale = Vector3(1.12, 1.12, 1.0)
+	rim.material_override = _material(team_tint.lightened(0.18))
+	battlefield_root.add_child(rim)
+	for index in range(5):
+		var lateral := float(index - 2) * 0.92
+		var depth := 4.0 + (1.0 - absf(float(index - 2)) / 2.0) * 0.75
+		var spawn_mark := base + rear * depth + Vector3(1.0, 0.0, 1.0).normalized() * lateral
+		if team == RED:
+			spawn_mark = base + rear * depth + Vector3(-1.0, 0.0, -1.0).normalized() * lateral
+		_add_cylinder("Hero Spawn Pad", spawn_mark + Vector3(0.0, 0.38, 0.0), 0.43, 0.10, team_tint)
+		_add_cylinder("Hero Spawn Rune", spawn_mark + Vector3(0.0, 0.45, 0.0), 0.17, 0.045, team_tint.lightened(0.42))
+
 
 func _build_turrets() -> void:
 	# Three defensive layers per lane and team: one base guard plus two lane turrets.
@@ -1148,14 +1182,14 @@ func _set_camera_focus(world_position: Vector3) -> void:
 		0.0,
 		clampf(relative_focus.z, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
 	)
-	camera_target_fov = 38.0
+	camera_target_fov = 36.0
 
 func _set_camera_zoom(target_fov: float) -> void:
 	camera_target_fov = clampf(target_fov, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
 
 func _reset_camera_view() -> void:
 	camera_pan_offset = Vector3.ZERO
-	camera_target_fov = 38.0
+	camera_target_fov = 36.0
 
 func _make_action_button(parent: Node, caption: String, offset: Vector2, tint: Color) -> Button:
 	var button := Button.new()
@@ -1340,8 +1374,10 @@ func _base_safe_spawn(team: int, index: int) -> Vector3:
 	var base := Vector3(-15.0, 0.9, 15.0) if team == BLUE else Vector3(15.0, 0.9, -15.0)
 	var rear_direction := Vector3(-1.0, 0.0, 1.0).normalized() if team == BLUE else Vector3(1.0, 0.0, -1.0).normalized()
 	var lateral_direction := Vector3(1.0, 0.0, 1.0).normalized()
-	var lateral_offset := float(index - 2) * 0.78
-	return base + rear_direction * 4.0 + lateral_direction * lateral_offset
+	var lateral_offset := float(index - 2) * 0.92
+	# Five spawn pads form a broad crescent behind the Nexus, facing the battlefield.
+	var arc_depth := 4.0 + (1.0 - absf(float(index - 2)) / 2.0) * 0.75
+	return base + rear_direction * arc_depth + lateral_direction * lateral_offset
 
 func _spawn_teams() -> void:
 	# All heroes start in a five-slot formation behind their own Nexus.
