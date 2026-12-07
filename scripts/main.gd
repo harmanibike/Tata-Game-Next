@@ -66,6 +66,7 @@ const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
 
 class TacticalMinimap extends Control:
+	const MAP_HALF_EXTENT := 28.35
 	var game: Node
 
 	func _draw() -> void:
@@ -77,7 +78,7 @@ class TacticalMinimap extends Control:
 			var points: Array[Vector3] = game._lane_points(lane_id)
 			var line := PackedVector2Array()
 			for point in points:
-				line.append(_map_point(point * game.ARENA_SCALE))
+				line.append(_map_point(point * 1.35))
 			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
 		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * game.ARENA_SCALE)
 		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * game.ARENA_SCALE)
@@ -114,7 +115,7 @@ class TacticalMinimap extends Control:
 
 	func _map_point(world: Vector3) -> Vector2:
 		return Vector2(
-			5.0 + (world.x + game.ARENA_HALF_EXTENT) / (game.ARENA_HALF_EXTENT * 2.0) * (size.x - 10.0),
+			5.0 + (world.x + MAP_HALF_EXTENT) / (game.ARENA_HALF_EXTENT * 2.0) * (size.x - 10.0),
 			size.y - 5.0 - (world.z + game.ARENA_HALF_EXTENT) / (game.ARENA_HALF_EXTENT * 2.0) * (size.y - 10.0)
 		)
 
@@ -129,7 +130,7 @@ class TacticalMinimap extends Control:
 	func _world_point(local_point: Vector2) -> Vector3:
 		var x_ratio := clampf((local_point.x - 5.0) / maxf(size.x - 10.0, 1.0), 0.0, 1.0)
 		var z_ratio := clampf(1.0 - (local_point.y - 5.0) / maxf(size.y - 10.0, 1.0), 0.0, 1.0)
-		return Vector3(lerpf(-ARENA_HALF_EXTENT, ARENA_HALF_EXTENT, x_ratio), 0.0, lerpf(-ARENA_HALF_EXTENT, ARENA_HALF_EXTENT, z_ratio))
+		return Vector3(lerpf(-MAP_HALF_EXTENT, MAP_HALF_EXTENT, x_ratio), 0.0, lerpf(-MAP_HALF_EXTENT, MAP_HALF_EXTENT, z_ratio))
 
 func _ready() -> void:
 	_show_boot_screen("TATA MOBA\nMemulai aplikasi...")
