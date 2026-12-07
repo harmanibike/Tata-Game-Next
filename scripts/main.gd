@@ -344,36 +344,77 @@ func _create_organic_lane_mesh(a: Vector3, b: Vector3, width: float) -> ArrayMes
 		surface.add_vertex(center - side * half_width + Vector3(0, 0.018, 0))
 	return surface.commit()
 
+func _create_smooth_lane_mesh(points: Array[Vector3], width: float, y_offset: float) -> ArrayMesh:
+	# Catmull-Rom sampling creates one continuous ribbon instead of visibly
+	# disconnected straight road pieces at every control point.
+	var sampled: Array[Vector3] = []
+	var subdivisions := 12
+	for segment_index in range(points.size() - 1):
+		var p0 := points[maxi(segment_index - 1, 0)]
+		var p1 := points[segment_index]
+		var p2 := points[segment_index + 1]
+		var p3 := points[mini(segment_index + 2, points.size() - 1)]
+		for step in range(subdivisions):
+			var t := float(step) / float(subdivisions)
+			var t2 := t * t
+			var t3 := t2 * t
+			var point := 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
+			sampled.append(point)
+	sampled.append(points[points.size() - 1])
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var travelled := 0.0
+	for i in range(sampled.size()):
+		var previous := sampled[maxi(i - 1, 0)]
+		var next := sampled[mini(i + 1, sampled.size() - 1)]
+		var tangent := next - previous
+		tangent.y = 0.0
+		tangent = tangent.normalized()
+		var side := Vector3(tangent.z, 0.0, -tangent.x)
+		if i > 0:
+			travelled += sampled[i - 1].distance_to(sampled[i])
+		var center := sampled[i] + Vector3(0.0, y_offset, 0.0)
+		surface.set_normal(Vector3.UP)
+		surface.set_uv(Vector2(1.0, travelled / 2.2))
+		surface.add_vertex(center + side * (width * 0.5))
+		surface.set_normal(Vector3.UP)
+		surface.set_uv(Vector2(0.0, travelled / 2.2))
+		surface.add_vertex(center - side * (width * 0.5))
+	return surface.commit()
+
 func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
+	if label.contains("Lane"):
+		# A dark compacted-earth shoulder frames the road on both sides; the
+		# lighter textured center remains exactly the same width for both teams.
+		var shoulder := MeshInstance3D.new()
+		shoulder.name = label + "_Shoulder"
+		shoulder.mesh = _create_smooth_lane_mesh(points, width + 0.82, 0.008)
+		shoulder.material_override = _material(Color(0.25, 0.24, 0.18))
+		battlefield_root.add_child(shoulder)
+		var road := MeshInstance3D.new()
+		road.name = label
+		road.mesh = _create_smooth_lane_mesh(points, width, 0.035)
+		road.material_override = _lane_dirt_material()
+		battlefield_root.add_child(road)
+		return
 	for i in range(points.size() - 1):
 		var a := points[i]
 		var b := points[i + 1]
 		var delta := b - a
 		var midpoint := (a + b) * 0.5
 		var angle := atan2(delta.x, delta.z)
-		var is_lane := label.contains("Lane")
 		var segment := MeshInstance3D.new()
 		segment.name = label
-		if is_lane:
-			segment.mesh = _create_organic_lane_mesh(a, b, width)
-			segment.material_override = _lane_dirt_material()
-			battlefield_root.add_child(segment)
-			for pebble_index in range(3):
-				var pebble_t := (float(pebble_index) + 0.5) / 3.0
-				var pebble_pos := a.lerp(b, pebble_t)
-				var pebble_side := Vector3(cos(angle), 0.0, -sin(angle))
-				_add_rock(pebble_pos + pebble_side * (width * 0.5 + 0.22) + Vector3(0, 0.03, 0), 0.10 + float(pebble_index % 2) * 0.035, Color(0.43, 0.37, 0.29))
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(width, 0.16, delta.length() + 0.55)
+		segment.mesh = mesh
+		segment.position = midpoint + Vector3(0, -0.015, 0)
+		segment.rotation.y = angle
+		if label == "River water":
+			segment.material_override = _water_material()
 		else:
-			var mesh := BoxMesh.new()
-			mesh.size = Vector3(width, 0.16, delta.length() + 0.55)
-			segment.mesh = mesh
-			segment.position = midpoint + Vector3(0, -0.015, 0)
-			segment.rotation.y = angle
-			if label == "River water":
-				segment.material_override = _water_material()
-			else:
-				segment.material_override = _material(tint)
-			battlefield_root.add_child(segment)
+			segment.material_override = _material(tint)
+		battlefield_root.add_child(segment)
 		if label == "River channel":
 			# River banks frame the water channel with natural dark earth and stone.
 			for side in [-1.0, 1.0]:
@@ -505,9 +546,9 @@ func _lane_points(lane_id: int) -> Array[Vector3]:
 	# curves around Mid, then all three routes converge at the enemy base.
 	var lane_offset := 0.0
 	if lane_id == 0:
-		lane_offset = -5.2
+		lane_offset = -6.0
 	elif lane_id == 2:
-		lane_offset = 5.2
+		lane_offset = 6.0
 	var centerline: Array[Vector2] = [
 		Vector2(-15.0, 15.0), Vector2(-12.0, 12.0),
 		Vector2(-8.0, 8.0), Vector2(-4.0, 4.0),
@@ -1186,10 +1227,10 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
 		"respawn": 0.0, "spawn": spawn,
 		"recall_time": 0.0, "recall_cooldown": 0.0,
-		"left_arm": left_arm, "right_arm": right_arm,
+		"visual": visual, "left_arm": left_arm, "right_arm": right_arm,
 		"left_leg": left_leg, "right_leg": right_leg,
 		"hp_fill": hp_fill, "hp_bar_width": 1.25,
-		"walk_phase": randf_range(0.0, TAU)
+		"walk_phase": randf_range(0.0, TAU), "attack_pulse": 0.0
 	})
 
 func _add_hero_part(parent: Node3D, mesh: Mesh, pos: Vector3, tint: Color, rotation_deg: Vector3 = Vector3.ZERO) -> MeshInstance3D:
@@ -1285,6 +1326,11 @@ func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
 	var phase := match_seconds * 9.0 + float(hero["walk_phase"])
 	var swing := sin(phase) * 0.58 if moving else 0.0
 	var arm_swing := swing * 0.72
+	var attack_pulse := maxf(0.0, float(hero.get("attack_pulse", 0.0)) - delta)
+	hero["attack_pulse"] = attack_pulse
+	var visual := hero["visual"] as Node3D
+	var idle_breath := sin(match_seconds * 2.4 + float(hero["walk_phase"])) * 0.018
+	visual.position.y = (absf(sin(phase * 2.0)) * 0.045 if moving else idle_breath)
 	var left_arm: Node3D = hero["left_arm"]
 	var right_arm: Node3D = hero["right_arm"]
 	var left_leg: Node3D = hero["left_leg"]
@@ -1292,7 +1338,8 @@ func _animate_hero(hero: Dictionary, delta: float, moving: bool) -> void:
 	left_leg.rotation.z = lerp_angle(left_leg.rotation.z, swing, delta * 12.0)
 	right_leg.rotation.z = lerp_angle(right_leg.rotation.z, -swing, delta * 12.0)
 	left_arm.rotation.z = lerp_angle(left_arm.rotation.z, deg_to_rad(18.0) - arm_swing, delta * 12.0)
-	right_arm.rotation.z = lerp_angle(right_arm.rotation.z, deg_to_rad(-18.0) + arm_swing, delta * 12.0)
+	var attack_angle := -0.82 if attack_pulse > 0.0 else deg_to_rad(-18.0) + arm_swing
+	right_arm.rotation.z = lerp_angle(right_arm.rotation.z, attack_angle, delta * (22.0 if attack_pulse > 0.0 else 12.0))
 
 func _ai_hero(hero: Dictionary, delta: float) -> void:
 	var body: Node3D = hero["node"]
@@ -1536,6 +1583,7 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 	var base_damage := 22.0 if target["kind"] == "hero" else 26.0
 	_apply_damage(target, base_damage * multiplier)
 	hero["cooldown"] = 0.65
+	hero["attack_pulse"] = 0.20
 
 func _nearest_unit_target(origin: Vector3, own_team: int) -> Dictionary:
 	var nearest: Dictionary = {}
@@ -1862,22 +1910,43 @@ func _update_turrets(delta: float) -> void:
 			turret["cooldown"] = 1.4
 
 func _fire_laser(from: Vector3, to: Vector3, team: int) -> void:
+	# Attack positions arrive in world space; convert them before parenting
+	# effects under the scaled battlefield root to avoid a second scale factor.
+	var local_from := battlefield_root.to_local(from)
+	var local_to := battlefield_root.to_local(to)
+	var direction := local_to - local_from
+	var distance := direction.length()
+	if distance <= 0.01:
+		return
+	var tint := Color(0.30, 0.82, 1.0) if team == BLUE else Color(1.0, 0.34, 0.20)
 	var beam := MeshInstance3D.new()
-	beam.name = "TurretLaserShot"
+	beam.name = "AttackBeam"
 	var beam_mesh := CylinderMesh.new()
-	beam_mesh.top_radius = 0.045
-	beam_mesh.bottom_radius = 0.065
+	beam_mesh.top_radius = 0.035
+	beam_mesh.bottom_radius = 0.055
 	beam_mesh.height = 1.0
 	beam.mesh = beam_mesh
-	var tint := Color(0.30, 0.82, 1.0) if team == BLUE else Color(1.0, 0.34, 0.20)
-	beam.material_override = _emissive_material(tint, 3.0)
-	var direction := to - from
-	var distance := direction.length()
-	beam.position = (from + to) * 0.5
+	beam.material_override = _emissive_material(tint, 3.2)
+	beam.position = (local_from + local_to) * 0.5
 	beam.basis = Basis(Quaternion(Vector3.UP, direction.normalized()))
 	beam.scale = Vector3(1.0, distance, 1.0)
 	battlefield_root.add_child(beam)
-	get_tree().create_timer(0.18).timeout.connect(beam.queue_free)
+	var impact := MeshInstance3D.new()
+	impact.name = "AttackImpactFlash"
+	var impact_mesh := SphereMesh.new()
+	impact_mesh.radius = 0.14
+	impact_mesh.height = 0.28
+	impact.mesh = impact_mesh
+	impact.position = local_to
+	impact.material_override = _emissive_material(tint.lightened(0.24), 2.6)
+	battlefield_root.add_child(impact)
+	var cleanup := get_tree().create_timer(0.18)
+	cleanup.timeout.connect(func():
+		if is_instance_valid(beam):
+			beam.queue_free()
+		if is_instance_valid(impact):
+			impact.queue_free()
+	)
 
 func _create_range_ring(parent: Node3D, radius: float, tint: Color) -> MeshInstance3D:
 	# A very thin, flat ground indicator (not a vertical dome or force field).
