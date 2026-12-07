@@ -1153,12 +1153,6 @@ func _build_camera() -> void:
 	environment.fog_light_color = Color(0.48, 0.59, 0.58, 1.0)
 	environment.fog_light_energy = 0.72
 	environment.fog_density = 0.0035
-	environment.fog_sun_scatter = 0.08
-	environment.fog_aerial_perspective = 0.18
-	environment.fog_depth_enabled = true
-	environment.fog_depth_begin = 28.0
-	environment.fog_depth_end = 78.0
-	environment.fog_depth_curve = 1.25
 	# Mild color grading unifies the foliage, soil and stone palette.
 	environment.adjustment_enabled = true
 	environment.adjustment_brightness = 1.015
@@ -2981,5 +2975,4 @@ func _material(tint: Color) -> StandardMaterial3D:
 	material.albedo_color = tint
 	material.roughness = 0.82
 	material.metallic = 0.0
-	material.specular = 0.32
 	return material
