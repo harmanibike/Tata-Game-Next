@@ -75,6 +75,7 @@ var lane_dirt_material: StandardMaterial3D
 var forest_grass_material: StandardMaterial3D
 var stone_surface_material: StandardMaterial3D
 var rock_surface_material: StandardMaterial3D
+var lane_shoulder_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
 var enemy_fog_overlay: MeshInstance3D
 var enemy_area_revealed := false
@@ -379,23 +380,35 @@ func _lane_dirt_material() -> StandardMaterial3D:
 	if lane_dirt_material != null:
 		return lane_dirt_material
 	lane_dirt_material = StandardMaterial3D.new()
-	lane_dirt_material.albedo_color = Color(0.62, 0.48, 0.31)
-	lane_dirt_material.albedo_texture = _make_surface_noise(0.095, 4)
+	lane_dirt_material.albedo_color = Color(0.70, 0.54, 0.35)
+	lane_dirt_material.albedo_texture = _make_surface_noise(0.14, 5)
 	lane_dirt_material.normal_enabled = true
-	lane_dirt_material.normal_texture = _make_surface_noise(0.095, 4, true)
+	lane_dirt_material.normal_texture = _make_surface_noise(0.14, 5, true)
 	lane_dirt_material.uv1_scale = Vector3(2.2, 1.0, 2.2)
 	lane_dirt_material.roughness = 0.96
 	lane_dirt_material.metallic = 0.0
 	return lane_dirt_material
 
+func _lane_shoulder_surface_material() -> StandardMaterial3D:
+	if lane_shoulder_material != null:
+		return lane_shoulder_material
+	lane_shoulder_material = StandardMaterial3D.new()
+	lane_shoulder_material.albedo_color = Color(0.43, 0.34, 0.23)
+	lane_shoulder_material.albedo_texture = _make_surface_noise(0.11, 4)
+	lane_shoulder_material.normal_enabled = true
+	lane_shoulder_material.normal_texture = _make_surface_noise(0.11, 4, true)
+	lane_shoulder_material.uv1_scale = Vector3(2.2, 1.0, 2.2)
+	lane_shoulder_material.roughness = 1.0
+	return lane_shoulder_material
+
 func _forest_grass_material() -> StandardMaterial3D:
 	if forest_grass_material != null:
 		return forest_grass_material
 	forest_grass_material = StandardMaterial3D.new()
-	forest_grass_material.albedo_color = Color(0.31, 0.43, 0.19)
-	forest_grass_material.albedo_texture = _make_surface_noise(0.16, 5)
+	forest_grass_material.albedo_color = Color(0.25, 0.39, 0.16)
+	forest_grass_material.albedo_texture = _make_surface_noise(0.22, 5)
 	forest_grass_material.normal_enabled = true
-	forest_grass_material.normal_texture = _make_surface_noise(0.16, 5, true)
+	forest_grass_material.normal_texture = _make_surface_noise(0.22, 5, true)
 	forest_grass_material.uv1_scale = Vector3(2.8, 1.0, 2.8)
 	forest_grass_material.roughness = 1.0
 	forest_grass_material.metallic = 0.0
@@ -405,10 +418,10 @@ func _stone_surface_material() -> StandardMaterial3D:
 	if stone_surface_material != null:
 		return stone_surface_material
 	stone_surface_material = StandardMaterial3D.new()
-	stone_surface_material.albedo_color = Color(0.58, 0.57, 0.52)
-	stone_surface_material.albedo_texture = _make_surface_noise(0.12, 4)
+	stone_surface_material.albedo_color = Color(0.64, 0.63, 0.58)
+	stone_surface_material.albedo_texture = _make_surface_noise(0.18, 5)
 	stone_surface_material.normal_enabled = true
-	stone_surface_material.normal_texture = _make_surface_noise(0.12, 4, true)
+	stone_surface_material.normal_texture = _make_surface_noise(0.18, 5, true)
 	stone_surface_material.uv1_scale = Vector3(2.4, 1.0, 2.4)
 	stone_surface_material.roughness = 0.94
 	stone_surface_material.metallic = 0.0
@@ -526,7 +539,7 @@ func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name
 			stone.position = wall_center + Vector3(0.0, 0.18 + wall_height * 0.5, 0.0)
 			stone.rotation.y = angle
 			var stone_tint := Color(0.34, 0.37, 0.34) if wall_index % 3 == 0 else Color(0.39, 0.40, 0.36)
-			stone.material_override = _material(stone_tint)
+			stone.material_override = _stone_surface_material()
 			battlefield_root.add_child(stone)
 			var cap := MeshInstance3D.new()
 			cap.name = lane_name + " Lane Wall Capstone"
@@ -535,7 +548,7 @@ func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name
 			cap.mesh = cap_mesh
 			cap.position = wall_center + Vector3(0.0, 0.18 + wall_height + 0.07, 0.0)
 			cap.rotation.y = angle
-			cap.material_override = _material(Color(0.49, 0.49, 0.44))
+			cap.material_override = _stone_surface_material()
 			battlefield_root.add_child(cap)
 			if wall_index % 4 == 0:
 				var pillar := MeshInstance3D.new()
@@ -545,7 +558,7 @@ func _add_lane_border_walls(points: Array[Vector3], lane_width: float, lane_name
 				pillar.mesh = pillar_mesh
 				pillar.position = wall_center + Vector3(0.0, 0.18 + 0.47, 0.0)
 				pillar.rotation.y = angle
-				pillar.material_override = _material(Color(0.43, 0.44, 0.40))
+				pillar.material_override = _stone_surface_material()
 				battlefield_root.add_child(pillar)
 		last_built_distance = travelled
 		wall_index += 1
@@ -591,7 +604,7 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 		var shoulder := MeshInstance3D.new()
 		shoulder.name = label + "_Shoulder"
 		shoulder.mesh = _create_smooth_lane_mesh(points, width + 0.82, 0.008)
-		shoulder.material_override = _material(Color(0.25, 0.24, 0.18))
+		shoulder.material_override = _lane_shoulder_surface_material()
 		battlefield_root.add_child(shoulder)
 		var road := MeshInstance3D.new()
 		road.name = label
