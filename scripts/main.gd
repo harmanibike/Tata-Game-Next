@@ -257,6 +257,13 @@ func _build_arena() -> void:
 		_add_rock(rock_positions[i], 0.55 + float(i % 3) * 0.22, Color(0.31,0.34,0.31) if i % 2 == 0 else Color(0.39,0.36,0.29))
 	for bush_pos in [Vector3(-12,0,5), Vector3(-6,0,-12), Vector3(6,0,-12), Vector3(12,0,-4), Vector3(12,0,6), Vector3(5,0,12), Vector3(-5,0,12), Vector3(-12,0,-5)]:
 		_add_bush(bush_pos, 0.9)
+	# Extra ambush-brush pockets mark jungle rotation routes; all stay off the minion lanes.
+	for brush_pos in [
+		Vector3(-11,0,-9), Vector3(-10,0,3), Vector3(-3,0,-15),
+		Vector3(11,0,9), Vector3(10,0,-3), Vector3(3,0,15)
+	]:
+		_add_bush(brush_pos, 1.12)
+		_add_rock(brush_pos + Vector3(1.35,0,0.85), 0.42, Color(0.30,0.34,0.28))
 	# Stone outcrops and rune markers make the lanes and river crossings readable.
 	for marker in [Vector3(-6,0.18,-6), Vector3(0,0.18,0), Vector3(6,0.18,6)]:
 		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
@@ -472,19 +479,19 @@ func _add_ground_fern(pos: Vector3) -> void:
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
 	# Mid stays on the direct diagonal. Gold and EXP fan outward toward
-	# opposite arena edges, leaving wider jungle corridors between each lane.
+	# opposite arena edges, while keeping safe clearance from the perimeter stones.
 	# Their river crossings remain aligned with the three existing bridges.
 	if lane_id == 0: # Gold Lane: outer north-west corridor
 		return [
-			Vector3(-16,0.18,14), Vector3(-19,0.18,8), Vector3(-19,0.18,1),
+			Vector3(-16,0.18,14), Vector3(-17.0,0.18,8), Vector3(-17.0,0.18,1),
 			Vector3(-15,0.18,-5), Vector3(-6,0.18,-6), Vector3(0,0.18,-12),
-			Vector3(8,0.18,-18), Vector3(14,0.18,-17)
+			Vector3(8,0.18,-17.0), Vector3(14,0.18,-17)
 		]
 	if lane_id == 2: # EXP Lane: outer south-east corridor
 		return [
-			Vector3(-14,0.18,17), Vector3(-8,0.18,19), Vector3(-1,0.18,19),
+			Vector3(-14,0.18,17), Vector3(-8,0.18,17.0), Vector3(-1,0.18,17.0),
 			Vector3(5,0.18,15), Vector3(6,0.18,6), Vector3(12,0.18,0),
-			Vector3(18,0.18,-8), Vector3(17,0.18,-14)
+			Vector3(17.0,0.18,-8), Vector3(17,0.18,-14)
 		]
 	return [ # Mid Lane: direct central route
 		Vector3(-18,0.18,18), Vector3(-12,0.18,12), Vector3(-6,0.18,6),
