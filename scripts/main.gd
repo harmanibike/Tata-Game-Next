@@ -76,6 +76,11 @@ var forest_grass_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
 var enemy_fog_overlay: MeshInstance3D
 var enemy_area_revealed := false
+var fog_last_player_cell := Vector2i(-999, -999)
+var fog_last_destroyed_turrets := -1
+const HERO_VISION_RADIUS := 8.0
+const DESTROYED_TURRET_VISION_RADIUS := 5.6
+const FOG_TILE_SIZE := 1.25
 const TURRET_ATTACK_RANGE := 5.5
 const PLAYER_BASIC_ATTACK_RANGE := 3.8
 const CAMERA_FOLLOW_OFFSET := Vector3(24.3, 42.8, 24.3)
@@ -824,23 +829,10 @@ func _build_turrets() -> void:
 
 
 func _build_enemy_fog() -> void:
-	# Darken the enemy half from the player's view. The world remains active
-	# underneath; camera panning never disables movement or combat.
-	var mesh := ArrayMesh.new()
-	var vertices := PackedVector3Array([
-		Vector3(20.0, 0.0, -20.0),
-		Vector3(20.0, 0.0, 20.0),
-		Vector3(-20.0, 0.0, -20.0)
-	])
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	# Fog is rebuilt as small ground tiles. Hero vision is temporary, while
+	# each destroyed enemy turret leaves a permanent revealed area around it.
 	enemy_fog_overlay = MeshInstance3D.new()
 	enemy_fog_overlay.name = "EnemyTerritoryFog"
-	enemy_fog_overlay.mesh = mesh
-	# A high overlay darkens terrain, units and structures beneath it.
-	enemy_fog_overlay.position.y = 7.0
 	var fog_material := StandardMaterial3D.new()
 	fog_material.albedo_color = Color(0.008, 0.014, 0.024, 0.985)
 	fog_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -849,18 +841,91 @@ func _build_enemy_fog() -> void:
 	fog_material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	enemy_fog_overlay.material_override = fog_material
 	battlefield_root.add_child(enemy_fog_overlay)
+	_update_enemy_fog(true)
 
 
-func _update_enemy_fog() -> void:
-	if enemy_area_revealed or enemy_fog_overlay == null:
-		return
-	var remaining_enemy_turrets := 0
+func _is_world_position_visible(world_position: Vector3) -> bool:
+	var local_position := battlefield_root.to_local(world_position)
+	# The blue half of the map is always visible.
+	if local_position.x < local_position.z:
+		return true
+	var player := _get_player_vision_position()
+	if player != null and Vector2(local_position.x, local_position.z).distance_to(Vector2(player.x, player.z)) <= HERO_VISION_RADIUS:
+		return true
 	for turret in turrets:
-		if int(turret.get("team", BLUE)) == RED and float(turret.get("hp", 0.0)) > 0.0:
-			remaining_enemy_turrets += 1
-	if remaining_enemy_turrets == 0:
-		enemy_area_revealed = true
-		enemy_fog_overlay.visible = false
+		if int(turret.get("team", BLUE)) != RED or float(turret.get("hp", 0.0)) > 0.0:
+			continue
+		var turret_node := turret.get("node") as Node3D
+		if turret_node != null:
+			var turret_local := battlefield_root.to_local(turret_node.global_position)
+			if Vector2(local_position.x, local_position.z).distance_to(Vector2(turret_local.x, turret_local.z)) <= DESTROYED_TURRET_VISION_RADIUS:
+				return true
+	return false
+
+
+func _get_player_vision_position() -> Variant:
+	for hero in heroes:
+		if bool(hero.get("player", false)) and float(hero.get("hp", 0.0)) > 0.0:
+			var player_node := hero.get("node") as Node3D
+			if player_node != null and player_node.visible:
+				return battlefield_root.to_local(player_node.global_position)
+	return null
+
+
+func _update_enemy_fog(force_rebuild: bool = false) -> void:
+	if enemy_fog_overlay == null:
+		return
+	var destroyed_enemy_turrets := 0
+	for turret in turrets:
+		if int(turret.get("team", BLUE)) == RED and float(turret.get("hp", 0.0)) <= 0.0:
+			destroyed_enemy_turrets += 1
+	var player_position: Variant = _get_player_vision_position()
+	var player_cell := Vector2i(-999, -999)
+	if player_position != null:
+		player_cell = Vector2i(floori(player_position.x / FOG_TILE_SIZE), floori(player_position.z / FOG_TILE_SIZE))
+	if not force_rebuild and player_cell == fog_last_player_cell and destroyed_enemy_turrets == fog_last_destroyed_turrets:
+		return
+	fog_last_player_cell = player_cell
+	fog_last_destroyed_turrets = destroyed_enemy_turrets
+	enemy_area_revealed = destroyed_enemy_turrets >= 9
+	var vertices := PackedVector3Array()
+	var half_extent := 20.0
+	for x_step in range(ceil(-half_extent / FOG_TILE_SIZE), ceil(half_extent / FOG_TILE_SIZE)):
+		for z_step in range(ceil(-half_extent / FOG_TILE_SIZE), ceil(half_extent / FOG_TILE_SIZE)):
+			var x0 := float(x_step) * FOG_TILE_SIZE
+			var z0 := float(z_step) * FOG_TILE_SIZE
+			var center := Vector2(x0 + FOG_TILE_SIZE * 0.5, z0 + FOG_TILE_SIZE * 0.5)
+			if center.x < center.y:
+				continue
+			var revealed := false
+			if player_position != null and center.distance_to(Vector2(player_position.x, player_position.z)) <= HERO_VISION_RADIUS:
+				revealed = true
+			if not revealed:
+				for turret in turrets:
+					if int(turret.get("team", BLUE)) != RED or float(turret.get("hp", 0.0)) > 0.0:
+						continue
+					var turret_node := turret.get("node") as Node3D
+					if turret_node == null:
+						continue
+					var turret_local := battlefield_root.to_local(turret_node.global_position)
+					if center.distance_to(Vector2(turret_local.x, turret_local.z)) <= DESTROYED_TURRET_VISION_RADIUS:
+						revealed = true
+						break
+			if revealed:
+				continue
+			var a := Vector3(x0, 0.0, z0)
+			var b := Vector3(x0 + FOG_TILE_SIZE, 0.0, z0)
+			var c := Vector3(x0 + FOG_TILE_SIZE, 0.0, z0 + FOG_TILE_SIZE)
+			var d := Vector3(x0, 0.0, z0 + FOG_TILE_SIZE)
+			vertices.append_array(PackedVector3Array([a, b, c, a, c, d]))
+	var mesh := ArrayMesh.new()
+	if not vertices.is_empty():
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = vertices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	enemy_fog_overlay.mesh = mesh
+	enemy_fog_overlay.position.y = 7.0
 
 func _build_camera() -> void:
 	var world := WorldEnvironment.new()
