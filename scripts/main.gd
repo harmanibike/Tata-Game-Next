@@ -39,7 +39,7 @@ var recall_button: Button
 var recall_requested := false
 const RECALL_CHANNEL_TIME := 3.5
 const RECALL_COOLDOWN := 45.0
-const ARENA_SCALE := 1.35
+const ARENA_SCALE := 1.55
 const ARENA_HALF_EXTENT := 21.0 * ARENA_SCALE
 const BASE_HEAL_RADIUS := 4.8 * ARENA_SCALE
 const BASE_HEAL_PER_SECOND := 18.0
@@ -92,7 +92,7 @@ const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
 
 class TacticalMinimap extends Control:
-	const MAP_HALF_EXTENT := 28.35
+	const MAP_HALF_EXTENT := 32.55
 	var game: Node
 
 	func _draw() -> void:
@@ -104,26 +104,26 @@ class TacticalMinimap extends Control:
 			var points: Array[Vector3] = game._sample_smooth_lane_points(game._lane_points(lane_id))
 			var line := PackedVector2Array()
 			for point in points:
-				line.append(_map_point(point * 1.35))
+				line.append(_map_point(point * game.ARENA_SCALE))
 			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
 		if not game.enemy_area_revealed:
 			var fog := PackedVector2Array([
-				_map_point(Vector3(20.0, 0.0, -20.0) * 1.35),
-				_map_point(Vector3(20.0, 0.0, 20.0) * 1.35),
-				_map_point(Vector3(-20.0, 0.0, -20.0) * 1.35)
+				_map_point(Vector3(21.0, 0.0, -21.0) * game.ARENA_SCALE),
+				_map_point(Vector3(21.0, 0.0, 21.0) * game.ARENA_SCALE),
+				_map_point(Vector3(-21.0, 0.0, -21.0) * game.ARENA_SCALE)
 			])
 			draw_colored_polygon(fog, Color(0.008, 0.014, 0.024, 0.98))
 			var reveal_scale := (size.x - 10.0) / (MAP_HALF_EXTENT * 2.0)
 			var player_local: Variant = game._get_player_vision_position()
 			if player_local != null:
-				draw_circle(_map_point(player_local * 1.35), game.HERO_VISION_RADIUS * 1.35 * reveal_scale, Color(0.025, 0.055, 0.075, 0.28))
+				draw_circle(_map_point(player_local * game.ARENA_SCALE), game.HERO_VISION_RADIUS * game.ARENA_SCALE * reveal_scale, Color(0.025, 0.055, 0.075, 0.28))
 			for destroyed_turret in game.turrets:
 				if int(destroyed_turret.get("team", 0)) == 1 and float(destroyed_turret.get("hp", 0.0)) <= 0.0:
 					var destroyed_node := destroyed_turret.get("node") as Node3D
 					if destroyed_node != null:
-						draw_circle(_map_point(destroyed_node.global_position), game.DESTROYED_TURRET_VISION_RADIUS * 1.35 * reveal_scale, Color(0.025, 0.055, 0.075, 0.28))
-		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * 1.35)
-		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * 1.35)
+						draw_circle(_map_point(destroyed_node.global_position), game.DESTROYED_TURRET_VISION_RADIUS * game.ARENA_SCALE * reveal_scale, Color(0.025, 0.055, 0.075, 0.28))
+		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * game.ARENA_SCALE)
+		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * game.ARENA_SCALE)
 		draw_circle(blue_base, 6.0, Color(0.16, 0.55, 1.0))
 		if game._is_world_position_visible(Vector3(15.0, 0.0, -15.0) * 1.35):
 			draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
@@ -716,9 +716,9 @@ func _lane_points(lane_id: int) -> Array[Vector3]:
 	# curves around Mid, then all three routes converge at the enemy base.
 	var lane_offset := 0.0
 	if lane_id == 0:
-		lane_offset = -17.0
+		lane_offset = -21.0
 	elif lane_id == 2:
-		lane_offset = 17.0
+		lane_offset = 21.0
 	var centerline: Array[Vector2] = [
 		Vector2(-15.0, 15.0), Vector2(-12.0, 12.0),
 		Vector2(-8.0, 8.0), Vector2(-4.0, 4.0),
@@ -898,7 +898,7 @@ func _update_enemy_fog(force_rebuild: bool = false) -> void:
 	fog_last_destroyed_turrets = destroyed_enemy_turrets
 	enemy_area_revealed = destroyed_enemy_turrets >= 9
 	var vertices := PackedVector3Array()
-	var half_extent := 20.0
+	var half_extent := 21.0
 	for x_step in range(ceili(-half_extent / FOG_TILE_SIZE), ceili(half_extent / FOG_TILE_SIZE)):
 		for z_step in range(ceili(-half_extent / FOG_TILE_SIZE), ceili(half_extent / FOG_TILE_SIZE)):
 			var x0 := float(x_step) * FOG_TILE_SIZE
@@ -964,7 +964,7 @@ func _build_camera() -> void:
 	# Start at the same close-follow zoom used during normal play, so the Hero
 	# and nearby battlefield are readable immediately instead of easing out from
 	# a distant 52-degree overview on the first frames.
-	battlefield_camera.position = CAMERA_FOLLOW_OFFSET
+	battlefield_camera.position = CAMERA_FOLLOW_OFFSET * (ARENA_SCALE / 1.35)
 	battlefield_camera.fov = camera_target_fov
 	battlefield_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	add_child(battlefield_camera)
@@ -1277,7 +1277,7 @@ func _update_camera_follow(delta: float) -> void:
 	# viewing target, while the camera continues tracking the Hero's movement.
 	var blend := 1.0 - exp(-delta * 8.0)
 	var target := _get_player_world_position() + camera_pan_offset
-	var target_position := target + CAMERA_FOLLOW_OFFSET
+	var target_position := target + CAMERA_FOLLOW_OFFSET * (ARENA_SCALE / 1.35)
 	battlefield_camera.position = battlefield_camera.position.lerp(target_position, blend)
 	battlefield_camera.look_at(target, Vector3.UP)
 	battlefield_camera.fov = lerpf(battlefield_camera.fov, camera_target_fov, blend)
@@ -1634,8 +1634,8 @@ func _update_heroes(delta: float) -> void:
 					hero["ultimate_cd"] = 35.0
 		else:
 			_ai_hero(hero, delta)
-		body.position.x = clampf(body.position.x, -19.0, 19.0)
-		body.position.z = clampf(body.position.z, -19.0, 19.0)
+		body.position.x = clampf(body.position.x, -20.5, 20.5)
+		body.position.z = clampf(body.position.z, -20.5, 20.5)
 		_animate_hero(hero, delta, body.position.distance_to(previous_position) > 0.01)
 	attack_requested = false
 	skill_requested = false
