@@ -106,36 +106,46 @@ class TacticalMinimap extends Control:
 			for point in points:
 				line.append(_map_point(point * 1.35))
 			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
+			var reveal_scale := (size.x - 10.0) / (MAP_HALF_EXTENT * 2.0)
+			var player_local: Variant = game._get_player_vision_position()
+			if player_local != null:
+				draw_circle(_map_point(player_local * 1.35), game.HERO_VISION_RADIUS * 1.35 * reveal_scale, Color(0.025, 0.055, 0.075, 0.28))
+			for destroyed_turret in game.turrets:
+				if int(destroyed_turret.get("team", 0)) == 1 and float(destroyed_turret.get("hp", 0.0)) <= 0.0:
+					var destroyed_node := destroyed_turret.get("node") as Node3D
+					if destroyed_node != null:
+						draw_circle(_map_point(destroyed_node.global_position), game.DESTROYED_TURRET_VISION_RADIUS * 1.35 * reveal_scale, Color(0.025, 0.055, 0.075, 0.28))
 		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * 1.35)
 		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * 1.35)
 		draw_circle(blue_base, 6.0, Color(0.16, 0.55, 1.0))
-		draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
+		if game._is_world_position_visible(Vector3(15.0, 0.0, -15.0) * 1.35):
+			draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
 		for structure in game.structures:
 			if float(structure.get("hp", 0.0)) <= 0.0:
 				continue
 			var node := structure.get("node") as Node3D
-			if node != null and node.visible:
+			if node != null and node.visible and game._is_world_position_visible(node.global_position):
 				draw_circle(_map_point(node.global_position), 3.7, Color(0.28, 0.82, 1.0) if int(structure.get("team", 0)) == 0 else Color(1.0, 0.48, 0.34))
 		for turret in game.turrets:
 			if float(turret.get("hp", 0.0)) <= 0.0:
 				continue
 			var node := turret.get("node") as Node3D
-			if node != null and node.visible:
+			if node != null and node.visible and game._is_world_position_visible(node.global_position):
 				draw_rect(Rect2(_map_point(node.global_position) - Vector2(2.5, 2.5), Vector2(5, 5)), Color(0.55, 0.88, 1.0) if int(turret.get("team", 0)) == 0 else Color(1.0, 0.62, 0.48), true)
 		for monster in game.neutral_monsters:
 			if float(monster.get("hp", 0.0)) > 0.0:
 				var node := monster.get("node") as Node3D
-				if node != null and node.visible:
+				if node != null and node.visible and game._is_world_position_visible(node.global_position):
 					draw_circle(_map_point(node.global_position), 2.8, Color(0.75, 0.85, 0.35))
 		for minion in game.minions:
 			if float(minion.get("hp", 0.0)) > 0.0:
 				var node := minion.get("node") as Node3D
-				if node != null and node.visible:
+				if node != null and node.visible and game._is_world_position_visible(node.global_position):
 					draw_circle(_map_point(node.global_position), 1.7, Color(0.30, 0.72, 1.0) if int(minion.get("team", 0)) == 0 else Color(1.0, 0.38, 0.30))
 		for hero in game.heroes:
 			if float(hero.get("hp", 0.0)) > 0.0:
 				var node := hero.get("node") as Node3D
-				if node != null and node.visible:
+				if node != null and node.visible and game._is_world_position_visible(node.global_position):
 					draw_circle(_map_point(node.global_position), 3.1, Color(0.25, 0.95, 1.0) if int(hero.get("team", 0)) == 0 else Color(1.0, 0.35, 0.27))
 		if not game.enemy_area_revealed:
 			var fog := PackedVector2Array([
