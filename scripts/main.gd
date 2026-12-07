@@ -1142,36 +1142,53 @@ func _build_camera() -> void:
 	world.name = "BattlefieldEnvironment"
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	environment.background_color = Color(0.025,0.045,0.065,1.0)
+	environment.background_color = Color(0.035, 0.060, 0.075, 1.0)
+	# Soft colored ambient fill keeps shaded surfaces readable.
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	environment.ambient_light_color = Color(0.78,0.84,0.94)
-	environment.ambient_light_energy = 1.0
-	# Keep the scene crisp and colorful on Android's Compatibility renderer.
+	environment.ambient_light_color = Color(0.72, 0.80, 0.76)
+	environment.ambient_light_energy = 0.92
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	# Subtle distance haze adds depth without replacing gameplay Fog of War.
+	environment.fog_enabled = true
+	environment.fog_light_color = Color(0.48, 0.59, 0.58, 1.0)
+	environment.fog_light_energy = 0.72
+	environment.fog_density = 0.0035
+	environment.fog_sun_scatter = 0.08
+	environment.fog_aerial_perspective = 0.18
+	environment.fog_depth_enabled = true
+	environment.fog_depth_begin = 28.0
+	environment.fog_depth_end = 78.0
+	environment.fog_depth_curve = 1.25
+	# Mild color grading unifies the foliage, soil and stone palette.
+	environment.adjustment_enabled = true
+	environment.adjustment_brightness = 1.015
+	environment.adjustment_contrast = 1.07
+	environment.adjustment_saturation = 1.10
 	world.environment = environment
 	add_child(world)
 	var light := DirectionalLight3D.new()
 	light.name = "SoftSunlight"
-	light.rotation_degrees = Vector3(-58,-22,0)
-	light.light_energy = 1.22
+	light.rotation_degrees = Vector3(-52, -28, 0)
+	light.light_color = Color(1.0, 0.94, 0.82)
+	light.light_energy = 1.30
 	light.shadow_enabled = true
-	light.shadow_bias = 0.08
-	light.directional_shadow_max_distance = 58.0
+	light.shadow_bias = 0.055
+	light.shadow_normal_bias = 1.15
+	light.directional_shadow_max_distance = 66.0
+	light.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	light.directional_shadow_blend_splits = true
 	battlefield_root.add_child(light)
-	_add_team_base_light(Vector3(-15.0,2.6,15.0), Color(0.22,0.55,1.0))
-	_add_team_base_light(Vector3(15.0,2.6,-15.0), Color(1.0,0.30,0.20))
+	_add_team_base_light(Vector3(-15.0, 2.6, 15.0), Color(0.22, 0.55, 1.0))
+	_add_team_base_light(Vector3(15.0, 2.6, -15.0), Color(1.0, 0.30, 0.20))
 	battlefield_camera = Camera3D.new()
 	battlefield_camera.name = "BattlefieldCamera"
-	# Start at the same close-follow zoom used during normal play, so the Hero
-	# and nearby battlefield are readable immediately instead of easing out from
-	# a distant 52-degree overview on the first frames.
+	# Start at the close-follow zoom so the hero and nearby battlefield remain readable.
 	battlefield_camera.position = CAMERA_FOLLOW_OFFSET * (ARENA_SCALE / 1.35)
 	battlefield_camera.fov = camera_target_fov
 	battlefield_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	add_child(battlefield_camera)
 	battlefield_camera.look_at(Vector3.ZERO, Vector3.UP)
 	battlefield_camera.make_current()
-
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -2962,5 +2979,7 @@ func _emissive_material(tint: Color, energy: float) -> StandardMaterial3D:
 func _material(tint: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
 	material.albedo_color = tint
-	material.roughness = 0.78
+	material.roughness = 0.82
+	material.metallic = 0.0
+	material.specular = 0.32
 	return material
