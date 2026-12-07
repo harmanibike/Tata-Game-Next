@@ -6,6 +6,7 @@ const HEROES_PER_TEAM := 5
 const HERO_MAX_HP := 400.0
 const HERO_RESPAWN_TIME := 30.0
 const MINION_MAX_HP := 90.0
+const NEXUS_REGEN_PER_SECOND := 1.5
 
 var battlefield_root: Node3D
 var heroes: Array[Dictionary] = []
@@ -206,6 +207,7 @@ func _process(delta: float) -> void:
 	_update_camera_follow(delta)
 	_update_minions(delta)
 	_update_turrets(delta)
+	_update_nexus_regeneration(delta)
 	_update_unit_health_bars()
 	if minimap_control != null:
 		minimap_control.queue_redraw()
@@ -734,6 +736,17 @@ func _build_jungle_camps() -> void:
 			monster.add_child(eye)
 		battlefield_root.add_child(monster)
 		neutral_monsters.append({"node": monster, "hp": 120.0, "max_hp": 120.0, "kind": "neutral", "name": "Jungle Guardian"})
+
+
+func _update_nexus_regeneration(delta: float) -> void:
+	# Both Nexuses recover slowly over time, but a destroyed Nexus stays destroyed.
+	for structure in structures:
+		if str(structure.get("kind", "")) != "nexus":
+			continue
+		if float(structure["hp"]) <= 0.0:
+			continue
+		var maximum_hp := float(structure.get("max_hp", 1500.0))
+		structure["hp"] = minf(maximum_hp, float(structure["hp"]) + NEXUS_REGEN_PER_SECOND * delta)
 
 
 func _build_bases() -> void:
