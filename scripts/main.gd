@@ -48,11 +48,13 @@ var camera_pan_touch := -1
 var camera_pan_last := Vector2.ZERO
 var camera_pan_offset := Vector3.ZERO
 var camera_pan_mouse := false
+var camera_target_fov := 52.0
+var camera_buttons: Array[Button] = []
 const CAMERA_FOLLOW_OFFSET := Vector3(25.0, 44.0, 25.0)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
 const CAMERA_PAN_SPEED := 0.045
-const CAMERA_PAN_LIMIT := 20.0
+const CAMERA_PAN_LIMIT := 15.0
 const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
 
@@ -423,6 +425,7 @@ func _build_camera() -> void:
 	add_child(battlefield_camera)
 	battlefield_camera.look_at(Vector3.ZERO,Vector3.UP)
 	battlefield_camera.make_current()
+	camera_target_fov = battlefield_camera.fov
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
@@ -443,6 +446,12 @@ func _build_ui() -> void:
 	player_hp_bar.max_value = HERO_MAX_HP
 	player_hp_bar.show_percentage = false
 	layer.add_child(player_hp_bar)
+
+	# Quick camera presets stay in the top-right corner, away from movement/action controls.
+	_add_camera_button(layer, "BATTLE", Vector2(-286, 16), 26.0)
+	_add_camera_button(layer, "NORMAL", Vector2(-214, 16), 40.0)
+	_add_camera_button(layer, "MAP", Vector2(-142, 16), 58.0)
+	_add_camera_reset_button(layer, Vector2(-70, 16))
 
 	joystick_area = Control.new()
 	joystick_area.name = "FloatingMovementJoystick"
@@ -505,6 +514,42 @@ func _build_ui() -> void:
 	recall_button.pressed.connect(_on_recall_pressed)
 	layer.add_child(recall_button)
 
+func _add_camera_button(parent: Node, caption: String, offset: Vector2, target_fov: float) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = 0.0
+	button.anchor_bottom = 0.0
+	button.position = offset
+	button.size = Vector2(66, 40)
+	button.add_theme_font_size_override("font_size", 11)
+	button.modulate = Color(0.72, 0.86, 1.0, 0.94)
+	button.pressed.connect(func(): _set_camera_zoom(target_fov))
+	parent.add_child(button)
+	camera_buttons.append(button)
+
+func _add_camera_reset_button(parent: Node, offset: Vector2) -> void:
+	var button := Button.new()
+	button.text = "RESET"
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = 0.0
+	button.anchor_bottom = 0.0
+	button.position = offset
+	button.size = Vector2(62, 40)
+	button.add_theme_font_size_override("font_size", 11)
+	button.pressed.connect(_reset_camera_view)
+	parent.add_child(button)
+	camera_buttons.append(button)
+
+func _set_camera_zoom(target_fov: float) -> void:
+	camera_target_fov = clampf(target_fov, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
+
+func _reset_camera_view() -> void:
+	camera_pan_offset = Vector3.ZERO
+	camera_target_fov = 52.0
+
 func _make_action_button(parent: Node, caption: String, offset: Vector2, tint: Color) -> Button:
 	var button := Button.new()
 	button.text = caption
@@ -558,9 +603,9 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and battlefield_camera != null:
 		var mouse_button := event as InputEventMouseButton
 		if mouse_button.button_index == MOUSE_BUTTON_WHEEL_UP and mouse_button.pressed:
-			battlefield_camera.fov = maxf(MIN_CAMERA_FOV, battlefield_camera.fov - 3.0)
+			camera_target_fov = maxf(MIN_CAMERA_FOV, camera_target_fov - 3.0)
 		elif mouse_button.button_index == MOUSE_BUTTON_WHEEL_DOWN and mouse_button.pressed:
-			battlefield_camera.fov = minf(MAX_CAMERA_FOV, battlefield_camera.fov + 3.0)
+			camera_target_fov = minf(MAX_CAMERA_FOV, camera_target_fov + 3.0)
 
 func _begin_floating_joystick(screen_position: Vector2) -> void:
 	if joystick_area == null:
@@ -582,6 +627,9 @@ func _is_action_control_at(screen_position: Vector2) -> bool:
 	for control in [attack_button, skill_button, ultimate_button, recall_button]:
 		if control != null and control.get_global_rect().has_point(screen_position):
 			return true
+	for control in camera_buttons:
+		if control != null and control.get_global_rect().has_point(screen_position):
+			return true
 	return false
 
 func _pan_camera(screen_delta: Vector2) -> void:
@@ -597,22 +645,22 @@ func _pan_camera(screen_delta: Vector2) -> void:
 	camera_forward.y = 0.0
 	camera_forward = camera_forward.normalized()
 	# Screen drag pans the view in the opposite direction to the finger.
-	camera_pan_offset += (-camera_right * screen_delta.x + camera_forward * screen_delta.y) * CAMERA_PAN_SPEED
-	var pan_2d := Vector2(camera_pan_offset.x, camera_pan_offset.z)
-	if pan_2d.length() > CAMERA_PAN_LIMIT:
-		pan_2d = pan_2d.normalized() * CAMERA_PAN_LIMIT
-		camera_pan_offset.x = pan_2d.x
-		camera_pan_offset.z = pan_2d.y
-	# Translate the camera and its look-at target together: the arena itself
-	# stays intact, so every cropped edge reveals the adjoining part when dragged.
-	battlefield_camera.position = CAMERA_FOLLOW_OFFSET + camera_pan_offset
-	battlefield_camera.look_at(camera_pan_offset, Vector3.UP)
+	# Pan sensitivity follows zoom level; close-up views need finer movement.
+	var zoom_scale := camera_target_fov / 52.0
+	camera_pan_offset += (-camera_right * screen_delta.x + camera_forward * screen_delta.y) * CAMERA_PAN_SPEED * zoom_scale
+	# Keep the camera target over the actual 42x42 arena, never over an endless void.
+	camera_pan_offset.x = clampf(camera_pan_offset.x, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
+	camera_pan_offset.z = clampf(camera_pan_offset.z, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
 
-func _update_camera_follow(_delta: float) -> void:
-	# Fixed battlefield camera: never track the player or AI heroes.
-	# The camera keeps its original centered position and angle; only the
-	# dedicated pinch / mouse-wheel zoom handlers may change its FOV.
-	return
+func _update_camera_follow(delta: float) -> void:
+	if battlefield_camera == null:
+		return
+	# Smoothly move the view and zoom without moving the battlefield or following heroes.
+	var blend := 1.0 - exp(-delta * 10.0)
+	var target_position := CAMERA_FOLLOW_OFFSET + camera_pan_offset
+	battlefield_camera.position = battlefield_camera.position.lerp(target_position, blend)
+	battlefield_camera.look_at(camera_pan_offset, Vector3.UP)
+	battlefield_camera.fov = lerpf(battlefield_camera.fov, camera_target_fov, blend)
 
 func _start_pinch_zoom() -> void:
 	var points: Array = active_touches.values()
@@ -621,7 +669,7 @@ func _start_pinch_zoom() -> void:
 	var first_point: Vector2 = points[0]
 	var second_point: Vector2 = points[1]
 	pinch_start_distance = first_point.distance_to(second_point)
-	pinch_start_fov = battlefield_camera.fov
+	pinch_start_fov = camera_target_fov
 
 func _update_pinch_zoom() -> void:
 	if pinch_start_distance <= 0.0:
@@ -636,7 +684,7 @@ func _update_pinch_zoom() -> void:
 	if current_distance <= 1.0:
 		return
 	# Spreading fingers narrows the field of view (zoom in); pinching widens it.
-	battlefield_camera.fov = clampf(pinch_start_fov * pinch_start_distance / current_distance, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
+	camera_target_fov = clampf(pinch_start_fov * pinch_start_distance / current_distance, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
 
 func _update_joystick(screen_position: Vector2) -> void:
 	if joystick_area == null:
