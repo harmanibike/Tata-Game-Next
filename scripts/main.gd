@@ -51,6 +51,10 @@ var camera_pan_mouse := false
 var camera_target_fov := 52.0
 var camera_buttons: Array[Button] = []
 var minimap_control: TacticalMinimap
+var lane_dirt_material: StandardMaterial3D
+var player_attack_ring: MeshInstance3D
+const TURRET_ATTACK_RANGE := 7.0
+const PLAYER_BASIC_ATTACK_RANGE := 3.8
 const CAMERA_FOLLOW_OFFSET := Vector3(25.0, 44.0, 25.0)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
@@ -297,6 +301,43 @@ func _build_arena() -> void:
 	]:
 		_add_ground_fern(detail_pos)
 
+func _lane_dirt_material() -> StandardMaterial3D:
+	if lane_dirt_material != null:
+		return lane_dirt_material
+	var noise := FastNoiseLite.new()
+	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+	noise.frequency = 0.075
+	noise.fractal_octaves = 3
+	var texture := NoiseTexture2D.new()
+	texture.width = 192
+	texture.height = 192
+	texture.seamless = true
+	texture.noise = noise
+	lane_dirt_material = StandardMaterial3D.new()
+	lane_dirt_material.albedo_color = Color(0.72, 0.59, 0.39)
+	lane_dirt_material.albedo_texture = texture
+	lane_dirt_material.roughness = 0.98
+	return lane_dirt_material
+
+func _create_organic_lane_mesh(a: Vector3, b: Vector3, width: float) -> ArrayMesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	var delta := b - a
+	var length := delta.length()
+	var direction := delta.normalized()
+	var side := Vector3(direction.z, 0.0, -direction.x)
+	var subdivisions := maxi(8, int(length * 1.8))
+	for step in range(subdivisions + 1):
+		var t := float(step) / float(subdivisions)
+		var center := a.lerp(b, t)
+		var edge_noise := sin(float(step) * 2.37) * 0.13 + sin(float(step) * 0.91 + 1.4) * 0.08
+		var half_width := width * 0.5 + edge_noise
+		surface.set_uv(Vector2(0.0, t * length / 2.2))
+		surface.add_vertex(center - side * half_width + Vector3(0, 0.018, 0))
+		surface.set_uv(Vector2(1.0, t * length / 2.2))
+		surface.add_vertex(center + side * half_width + Vector3(0, 0.018, 0))
+	return surface.commit()
+
 func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
 	for i in range(points.size() - 1):
 		var a := points[i]
@@ -307,51 +348,27 @@ func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: C
 		var is_lane := label.contains("Lane")
 		var segment := MeshInstance3D.new()
 		segment.name = label
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(width, 0.16, delta.length() + 0.55)
-		segment.mesh = mesh
-		segment.position = midpoint + Vector3(0, -0.015, 0)
-		segment.rotation.y = angle
-		if label == "River water":
-			segment.material_override = _water_material()
+		if is_lane:
+			segment.mesh = _create_organic_lane_mesh(a, b, width)
+			segment.material_override = _lane_dirt_material()
+			battlefield_root.add_child(segment)
+			for pebble_index in range(3):
+				var pebble_t := (float(pebble_index) + 0.5) / 3.0
+				var pebble_pos := a.lerp(b, pebble_t)
+				var pebble_side := Vector3(cos(angle), 0.0, -sin(angle))
+				_add_rock(pebble_pos + pebble_side * (width * 0.5 + 0.22) + Vector3(0, 0.03, 0), 0.10 + float(pebble_index % 2) * 0.035, Color(0.43, 0.37, 0.29))
 		else:
-			segment.material_override = _material(tint)
-		battlefield_root.add_child(segment)
-		if is_lane:
-			# A restrained inset guide gives lanes a cleaner, premium MOBA finish.
-			var center_guide := MeshInstance3D.new()
-			var guide_mesh := BoxMesh.new()
-			guide_mesh.size = Vector3(0.075, 0.024, delta.length() - 0.35)
-			center_guide.mesh = guide_mesh
-			center_guide.position = midpoint + Vector3(0, 0.075, 0)
-			center_guide.rotation.y = angle
-			center_guide.material_override = _material(Color(0.70, 0.64, 0.48))
-			battlefield_root.add_child(center_guide)
-		if is_lane:
-			# Raised stone shoulders and inset paving make each lane read as a road.
-			for side in [-1.0, 1.0]:
-				var shoulder := MeshInstance3D.new()
-				var shoulder_mesh := BoxMesh.new()
-				shoulder_mesh.size = Vector3(0.24, 0.20, delta.length() + 0.35)
-				shoulder.mesh = shoulder_mesh
-				shoulder.position = midpoint + Vector3(0, 0.055, 0)
-				shoulder.position += Vector3(cos(angle) * side * (width * 0.5), 0, -sin(angle) * side * (width * 0.5))
-				shoulder.rotation.y = angle
-				shoulder.material_override = _material(Color(0.31, 0.32, 0.29))
-				battlefield_root.add_child(shoulder)
-			# Short paving joints add scale and texture without heavy geometry.
-			var paving_count := maxi(2, int(delta.length() / 2.1))
-			for paver_index in range(1, paving_count):
-				var t := float(paver_index) / float(paving_count)
-				var joint := MeshInstance3D.new()
-				var joint_mesh := BoxMesh.new()
-				joint_mesh.size = Vector3(width - 0.42, 0.018, 0.055)
-				joint.mesh = joint_mesh
-				joint.position = a.lerp(b, t) + Vector3(0, 0.078, 0)
-				joint.rotation.y = angle
-				joint.material_override = _material(Color(0.34, 0.33, 0.29))
-				battlefield_root.add_child(joint)
-		elif label == "River channel":
+			var mesh := BoxMesh.new()
+			mesh.size = Vector3(width, 0.16, delta.length() + 0.55)
+			segment.mesh = mesh
+			segment.position = midpoint + Vector3(0, -0.015, 0)
+			segment.rotation.y = angle
+			if label == "River water":
+				segment.material_override = _water_material()
+			else:
+				segment.material_override = _material(tint)
+			battlefield_root.add_child(segment)
+		if label == "River channel":
 			# River banks frame the water channel with natural dark earth and stone.
 			for side in [-1.0, 1.0]:
 				var bank := MeshInstance3D.new()
@@ -1147,6 +1164,9 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 	collider.shape = shape
 	body.add_child(collider)
 	battlefield_root.add_child(body)
+	if is_player:
+		player_attack_ring = _create_range_ring(body, PLAYER_BASIC_ATTACK_RANGE, Color(0.22, 0.86, 1.0, 0.42))
+		player_attack_ring.name = "PlayerAttackRange"
 	heroes.append({
 		"node": body, "team": team, "player": is_player, "index": index,
 		"hp": HERO_MAX_HP, "cooldown": 0.0, "skill_cd": 0.0, "ultimate_cd": 0.0,
@@ -1485,9 +1505,10 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 	if target.is_empty():
 		return
 	var target_node: Node3D = target["node"]
-	var attack_range := 5.2 if multiplier > 1.5 else 3.8
+	var attack_range := 5.2 if multiplier > 1.5 else PLAYER_BASIC_ATTACK_RANGE
 	if body.global_position.distance_to(target_node.global_position) > attack_range:
 		return
+	_fire_laser(body.global_position + Vector3(0, 0.82, 0), target_node.global_position + Vector3(0, 0.72, 0), int(hero["team"]))
 	var base_damage := 22.0 if target["kind"] == "hero" else 26.0
 	_apply_damage(target, base_damage * multiplier)
 	hero["cooldown"] = 0.65
@@ -1765,7 +1786,9 @@ func _add_turret(pos: Vector3, team: int, lane_id: int) -> void:
 	crystal.position.y = 2.83
 	crystal.material_override = _emissive_material(tint.lightened(0.48), 0.62)
 	body.add_child(crystal)
-	var turret_data := {"node": body, "team": team, "lane_id": lane_id, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret"}
+	var range_ring := _create_range_ring(body, TURRET_ATTACK_RANGE, Color(1.0, 0.24, 0.16, 0.48))
+	range_ring.name = "TurretAttackRange"
+	var turret_data := {"node": body, "team": team, "lane_id": lane_id, "hp": 420.0, "max_hp": 420.0, "cooldown": 0.0, "kind": "turret", "name": "Turret", "range_ring": range_ring}
 	turret_data["hp_fill"] = _create_unit_hp_bar(body, 3.25, 1.55)
 	turret_data["hp_bar_width"] = 1.55
 	turrets.append(turret_data)
@@ -1777,23 +1800,64 @@ func _update_turrets(delta: float) -> void:
 		if float(turret["hp"]) <= 0.0:
 			(turret["node"] as Node3D).visible = false
 			continue
-		if float(turret["cooldown"]) > 0.0:
-			continue
 		var body := turret["node"] as Node3D
-		# Turrets defend their own lane and prioritize approaching enemy minions.
 		var target: Dictionary = {}
-		var nearest_distance := 7.0
+		var nearest_distance := TURRET_ATTACK_RANGE
 		for enemy_minion in minions:
 			if int(enemy_minion["team"]) == int(turret["team"]) or int(enemy_minion["lane_id"]) != int(turret["lane_id"]) or float(enemy_minion["hp"]) <= 0.0:
 				continue
 			var enemy_node := enemy_minion["node"] as Node3D
-			var distance := body.global_position.distance_to(enemy_node.global_position)
-			if distance < nearest_distance:
+			var distance := Vector2(body.global_position.x, body.global_position.z).distance_to(Vector2(enemy_node.global_position.x, enemy_node.global_position.z))
+			if distance <= nearest_distance:
 				nearest_distance = distance
 				target = {"kind": "minion", "node": enemy_node, "data": enemy_minion}
-		if not target.is_empty():
-			_apply_damage(target, 16.0)
+		if target.is_empty():
+			for enemy_hero in heroes:
+				if int(enemy_hero["team"]) == int(turret["team"]) or float(enemy_hero["hp"]) <= 0.0:
+					continue
+				var enemy_node := enemy_hero["node"] as Node3D
+				var distance := Vector2(body.global_position.x, body.global_position.z).distance_to(Vector2(enemy_node.global_position.x, enemy_node.global_position.z))
+				if distance <= nearest_distance:
+					nearest_distance = distance
+					target = {"kind": "hero", "node": enemy_node, "data": enemy_hero}
+		if not target.is_empty() and float(turret["cooldown"]) <= 0.0:
+			var target_node := target["node"] as Node3D
+			_fire_laser(body.global_position + Vector3(0, 2.78, 0), target_node.global_position + Vector3(0, 0.75, 0), int(turret["team"]))
+			_apply_damage(target, 16.0 if target["kind"] == "minion" else 20.0)
 			turret["cooldown"] = 1.4
+
+func _fire_laser(from: Vector3, to: Vector3, team: int) -> void:
+	var beam := MeshInstance3D.new()
+	beam.name = "TurretLaserShot"
+	var beam_mesh := CylinderMesh.new()
+	beam_mesh.top_radius = 0.045
+	beam_mesh.bottom_radius = 0.065
+	beam_mesh.height = 1.0
+	beam.mesh = beam_mesh
+	var tint := Color(0.30, 0.82, 1.0) if team == BLUE else Color(1.0, 0.34, 0.20)
+	beam.material_override = _emissive_material(tint, 3.0)
+	var direction := to - from
+	var distance := direction.length()
+	beam.position = (from + to) * 0.5
+	beam.basis = Basis(Quaternion(Vector3.UP, direction.normalized()))
+	beam.scale = Vector3(1.0, distance, 1.0)
+	battlefield_root.add_child(beam)
+	get_tree().create_timer(0.18).timeout.connect(beam.queue_free)
+
+func _create_range_ring(parent: Node3D, radius: float, tint: Color) -> MeshInstance3D:
+	var ring := MeshInstance3D.new()
+	var torus := TorusMesh.new()
+	torus.inner_radius = radius - 0.055
+	torus.outer_radius = radius
+	ring.mesh = torus
+	ring.rotation_degrees.x = 90.0
+	ring.position.y = 0.10
+	var material := _emissive_material(tint, 0.65)
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ring.material_override = material
+	parent.add_child(ring)
+	return ring
 
 func _check_match_end() -> void:
 	for structure in structures:
