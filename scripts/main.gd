@@ -969,12 +969,19 @@ func _on_recall_pressed() -> void:
 	recall_requested = true
 
 
+func _base_safe_spawn(team: int, index: int) -> Vector3:
+	# Spawn behind the Nexus, away from the lanes and enemy approach.
+	var base := Vector3(-15.0, 0.9, 15.0) if team == BLUE else Vector3(15.0, 0.9, -15.0)
+	var rear_direction := Vector3(-1.0, 0.0, 1.0).normalized() if team == BLUE else Vector3(1.0, 0.0, -1.0).normalized()
+	var lateral_direction := Vector3(1.0, 0.0, 1.0).normalized()
+	var lateral_offset := float(index - 2) * 0.78
+	return base + rear_direction * 4.0 + lateral_direction * lateral_offset
+
 func _spawn_teams() -> void:
-	# Five heroes begin around their own diagonal base.
+	# All heroes start in a five-slot formation behind their own Nexus.
 	for i in range(HEROES_PER_TEAM):
-		var offset := float(i - 2) * 1.25
-		_spawn_hero(BLUE, Vector3(-15.0 + offset,0.9,11.5 + offset*0.55), i == 0, i)
-		_spawn_hero(RED, Vector3(15.0 - offset,0.9,-11.5 - offset*0.55), false, i)
+		_spawn_hero(BLUE, _base_safe_spawn(BLUE, i), i == 0, i)
+		_spawn_hero(RED, _base_safe_spawn(RED, i), false, i)
 
 func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void:
 	var body := CharacterBody3D.new()
@@ -1199,7 +1206,7 @@ func _update_heroes(delta: float) -> void:
 			hero["respawn"] = float(hero["respawn"]) - delta
 			if float(hero["respawn"]) <= 0.0:
 				hero["hp"] = HERO_MAX_HP
-				(hero["node"] as Node3D).position = hero["spawn"]
+				(hero["node"] as Node3D).position = _base_safe_spawn(int(hero["team"]), int(hero["index"]))
 				(hero["node"] as Node3D).visible = true
 			continue
 		var body: Node3D = hero["node"]
@@ -1223,7 +1230,7 @@ func _update_heroes(delta: float) -> void:
 				else:
 					hero["recall_time"] = maxf(0.0, float(hero["recall_time"]) - delta)
 					if float(hero["recall_time"]) <= 0.0:
-						body.global_position = hero["spawn"]
+						body.global_position = _base_safe_spawn(int(hero["team"]), int(hero["index"]))
 						hero["hp"] = HERO_MAX_HP
 						hero["recall_cooldown"] = RECALL_COOLDOWN
 						if recall_button != null:
@@ -1605,8 +1612,14 @@ func _update_unit_health_bars() -> void:
 
 func _apply_damage(target: Dictionary, amount: float) -> void:
 	var data: Dictionary = target["data"]
-	if target["kind"] == "hero" and float(data.get("recall_time", 0.0)) > 0.0:
-		data["recall_time"] = 0.0
+	if target["kind"] == "hero":
+		var hero_node := data["node"] as Node3D
+		var own_base := Vector3(-15.0, 0.9, 15.0) if int(data["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)
+		# The rear courtyard is a protected home zone; enemy attacks cannot hit heroes inside it.
+		if Vector2(hero_node.global_position.x, hero_node.global_position.z).distance_to(Vector2(own_base.x, own_base.z)) <= 4.8:
+			return
+		if float(data.get("recall_time", 0.0)) > 0.0:
+			data["recall_time"] = 0.0
 	data["hp"] = maxf(0.0, float(data["hp"]) - amount)
 	if float(data["hp"]) <= 0.0:
 		if target["kind"] == "hero":
