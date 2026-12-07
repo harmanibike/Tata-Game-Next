@@ -61,7 +61,7 @@ const CAMERA_FOLLOW_OFFSET := Vector3(33.75, 59.4, 33.75)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
 const CAMERA_PAN_SPEED := 0.045
-const CAMERA_PAN_LIMIT := 15.0 * ARENA_SCALE
+const CAMERA_PAN_LIMIT := 21.0 * ARENA_SCALE
 const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
 
@@ -80,7 +80,7 @@ class TacticalMinimap extends Control:
 			for point in points:
 				line.append(_map_point(point * 1.35))
 			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
-		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * game.ARENA_SCALE)
+		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * 1.35)
 		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * game.ARENA_SCALE)
 		draw_circle(blue_base, 6.0, Color(0.16, 0.55, 1.0))
 		draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
@@ -1484,6 +1484,8 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
 		4: # Assassin: high single-target burst.
 			power = 2.8 if not ultimate else 4.8
 			reach = 6.0 if not ultimate else 7.0
+	reach *= ARENA_SCALE
+	radius *= ARENA_SCALE
 	reach *= ARENA_SCALE
 	radius *= ARENA_SCALE
 	if distance > reach:
