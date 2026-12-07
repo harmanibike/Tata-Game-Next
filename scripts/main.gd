@@ -332,10 +332,12 @@ func _create_organic_lane_mesh(a: Vector3, b: Vector3, width: float) -> ArrayMes
 		var center := a.lerp(b, t)
 		var edge_noise := sin(float(step) * 2.37) * 0.13 + sin(float(step) * 0.91 + 1.4) * 0.08
 		var half_width := width * 0.5 + edge_noise
-		surface.set_uv(Vector2(0.0, t * length / 2.2))
-		surface.add_vertex(center - side * half_width + Vector3(0, 0.018, 0))
+		surface.set_normal(Vector3.UP)
 		surface.set_uv(Vector2(1.0, t * length / 2.2))
 		surface.add_vertex(center + side * half_width + Vector3(0, 0.018, 0))
+		surface.set_normal(Vector3.UP)
+		surface.set_uv(Vector2(0.0, t * length / 2.2))
+		surface.add_vertex(center - side * half_width + Vector3(0, 0.018, 0))
 	return surface.commit()
 
 func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
