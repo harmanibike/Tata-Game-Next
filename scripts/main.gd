@@ -74,6 +74,8 @@ var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
 var forest_grass_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
+var enemy_fog_overlay: MeshInstance3D
+var enemy_area_revealed := false
 const TURRET_ATTACK_RANGE := 5.5
 const PLAYER_BASIC_ATTACK_RANGE := 3.8
 const CAMERA_FOLLOW_OFFSET := Vector3(33.75, 59.4, 33.75)
@@ -200,6 +202,7 @@ func _initialize_game() -> void:
 	_build_bases()
 	await _set_boot_stage("Menempatkan turret...")
 	_build_turrets()
+	_build_enemy_fog()
 	await _set_boot_stage("Memunculkan hero...")
 	_spawn_teams()
 	await _set_boot_stage("Memunculkan minion...")
@@ -225,6 +228,7 @@ func _process(delta: float) -> void:
 	_update_minions(delta)
 	_update_turrets(delta)
 	_update_nexus_regeneration(delta)
+	_update_enemy_fog()
 	_update_unit_health_bars()
 	if minimap_control != null:
 		minimap_control.queue_redraw()
@@ -810,6 +814,46 @@ func _build_turrets() -> void:
 		_add_turret(_lane_point(lane_id, 0.70), RED, lane_id) # Red inner lane
 		_add_turret(_lane_point(lane_id, 0.88), RED, lane_id) # Red base guard
 
+
+
+func _build_enemy_fog() -> void:
+	# Darken the enemy half from the player's view. The world remains active
+	# underneath; camera panning never disables movement or combat.
+	var mesh := ArrayMesh.new()
+	var vertices := PackedVector3Array([
+		Vector3(-20.0, 0.0, 20.0),
+		Vector3(20.0, 0.0, 20.0),
+		Vector3(20.0, 0.0, -20.0)
+	])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	enemy_fog_overlay = MeshInstance3D.new()
+	enemy_fog_overlay.name = "EnemyTerritoryFog"
+	enemy_fog_overlay.mesh = mesh
+	# A high overlay darkens terrain, units and structures beneath it.
+	enemy_fog_overlay.position.y = 7.0
+	var fog_material := StandardMaterial3D.new()
+	fog_material.albedo_color = Color(0.008, 0.014, 0.024, 0.985)
+	fog_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	fog_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fog_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	fog_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+	enemy_fog_overlay.material_override = fog_material
+	battlefield_root.add_child(enemy_fog_overlay)
+
+
+func _update_enemy_fog() -> void:
+	if enemy_area_revealed or enemy_fog_overlay == null:
+		return
+	var remaining_enemy_turrets := 0
+	for turret in turrets:
+		if int(turret.get("team", BLUE)) == RED and float(turret.get("hp", 0.0)) > 0.0:
+			remaining_enemy_turrets += 1
+	if remaining_enemy_turrets == 0:
+		enemy_area_revealed = true
+		enemy_fog_overlay.visible = false
 
 func _build_camera() -> void:
 	var world := WorldEnvironment.new()
