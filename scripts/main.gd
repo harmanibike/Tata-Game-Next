@@ -1610,13 +1610,15 @@ func _update_unit_health_bars() -> void:
 		if material != null:
 			material.albedo_color = Color(0.18, 0.88, 0.30) if ratio > 0.55 else (Color(1.0, 0.72, 0.12) if ratio > 0.25 else Color(1.0, 0.16, 0.12))
 
+func _is_hero_in_safe_base(hero_data: Dictionary) -> bool:
+	var hero_node := hero_data["node"] as Node3D
+	var base_position := Vector3(-15.0, 0.9, 15.0) if int(hero_data["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)
+	return Vector2(hero_node.global_position.x, hero_node.global_position.z).distance_to(Vector2(base_position.x, base_position.z)) <= BASE_HEAL_RADIUS
+
 func _apply_damage(target: Dictionary, amount: float) -> void:
 	var data: Dictionary = target["data"]
 	if target["kind"] == "hero":
-		var hero_node := data["node"] as Node3D
-		var own_base := Vector3(-15.0, 0.9, 15.0) if int(data["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)
-		# The rear courtyard is a protected home zone; enemy attacks cannot hit heroes inside it.
-		if Vector2(hero_node.global_position.x, hero_node.global_position.z).distance_to(Vector2(own_base.x, own_base.z)) <= 4.8:
+		if _is_hero_in_safe_base(data):
 			return
 		if float(data.get("recall_time", 0.0)) > 0.0:
 			data["recall_time"] = 0.0
@@ -1829,6 +1831,9 @@ func _update_turrets(delta: float) -> void:
 		if target.is_empty():
 			for enemy_hero in heroes:
 				if int(enemy_hero["team"]) == int(turret["team"]) or float(enemy_hero["hp"]) <= 0.0:
+					continue
+				# Do not acquire targets protected by their own Nexus courtyard.
+				if _is_hero_in_safe_base(enemy_hero):
 					continue
 				var enemy_node := enemy_hero["node"] as Node3D
 				var distance := Vector2(body.global_position.x, body.global_position.z).distance_to(Vector2(enemy_node.global_position.x, enemy_node.global_position.z))
