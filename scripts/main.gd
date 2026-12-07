@@ -1764,19 +1764,25 @@ func _create_unit_hp_bar(parent: Node3D, height: float, width: float) -> MeshIns
 	return fill
 
 func _update_unit_health_bars() -> void:
-	for unit in heroes + minions + structures:
+	# Health bars belong only to heroes and structures (turrets / Nexuses).
+	# Minions keep their HP values for combat but never show an overhead indicator.
+	for unit in heroes + structures:
 		if not unit.has("hp_fill"):
 			continue
 		var fill: MeshInstance3D = unit["hp_fill"]
+		var holder := fill.get_parent() as Node3D
+		# Keep the bar horizontal in screen space and readable from the active camera.
+		if holder != null and battlefield_camera != null:
+			holder.global_basis = battlefield_camera.global_basis
 		var width := float(unit["hp_bar_width"])
-		var max_hp := float(unit.get("max_hp", HERO_MAX_HP if unit.has("player") else MINION_MAX_HP))
+		var max_hp := float(unit.get("max_hp", HERO_MAX_HP))
 		var ratio := clampf(float(unit["hp"]) / max_hp, 0.0, 1.0)
 		fill.scale.x = ratio
 		fill.position.x = -(width - 0.035) * (1.0 - ratio) * 0.5
 		fill.visible = ratio > 0.0 and (unit["node"] as Node3D).visible
 		var material := fill.material_override as StandardMaterial3D
 		if material != null:
-			material.albedo_color = Color(0.18, 0.88, 0.30) if ratio > 0.55 else (Color(1.0, 0.72, 0.12) if ratio > 0.25 else Color(1.0, 0.16, 0.12))
+			material.albedo_color = Color(0.18, 0.88, 0.30)
 
 func _is_hero_in_safe_base(hero_data: Dictionary) -> bool:
 	var hero_node := hero_data["node"] as Node3D
@@ -1872,9 +1878,8 @@ func _spawn_wave() -> void:
 			weapon.rotation.z = -0.32
 			weapon.material_override = _material(Color(0.72, 0.76, 0.78))
 			body.add_child(weapon)
-			var hp_fill := _create_unit_hp_bar(body, 1.22, 0.82)
 			battlefield_root.add_child(body)
-			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "hp_fill": hp_fill, "hp_bar_width": 0.72, "direction": direction, "lane_id": lane_id, "progress": progress, "cooldown": 0.0})
+			minions.append({"node": body, "team": team, "hp": MINION_MAX_HP, "direction": direction, "lane_id": lane_id, "progress": progress, "cooldown": 0.0})
 
 func _update_minions(delta: float) -> void:
 	for minion in minions:
