@@ -26,7 +26,9 @@ var recall_button: Button
 var recall_requested := false
 const RECALL_CHANNEL_TIME := 3.5
 const RECALL_COOLDOWN := 45.0
-const BASE_HEAL_RADIUS := 4.8
+const ARENA_SCALE := 1.35
+const ARENA_HALF_EXTENT := 21.0 * ARENA_SCALE
+const BASE_HEAL_RADIUS := 4.8 * ARENA_SCALE
 const BASE_HEAL_PER_SECOND := 18.0
 var match_seconds := 0.0
 var wave_timer := 4.0
@@ -53,13 +55,13 @@ var camera_buttons: Array[Button] = []
 var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
-const TURRET_ATTACK_RANGE := 7.0
-const PLAYER_BASIC_ATTACK_RANGE := 3.8
-const CAMERA_FOLLOW_OFFSET := Vector3(25.0, 44.0, 25.0)
+const TURRET_ATTACK_RANGE := 7.0 * ARENA_SCALE
+const PLAYER_BASIC_ATTACK_RANGE := 3.8 * ARENA_SCALE
+const CAMERA_FOLLOW_OFFSET := Vector3(33.75, 59.4, 33.75)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
 const CAMERA_PAN_SPEED := 0.045
-const CAMERA_PAN_LIMIT := 15.0
+const CAMERA_PAN_LIMIT := 15.0 * ARENA_SCALE
 const MIN_CAMERA_FOV := 24.0
 const MAX_CAMERA_FOV := 72.0
 
@@ -75,10 +77,10 @@ class TacticalMinimap extends Control:
 			var points: Array[Vector3] = game._lane_points(lane_id)
 			var line := PackedVector2Array()
 			for point in points:
-				line.append(_map_point(point))
+				line.append(_map_point(point * game.ARENA_SCALE))
 			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
-		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0))
-		var red_base := _map_point(Vector3(15.0, 0.0, -15.0))
+		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * game.ARENA_SCALE)
+		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * game.ARENA_SCALE)
 		draw_circle(blue_base, 6.0, Color(0.16, 0.55, 1.0))
 		draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
 		for structure in game.structures:
@@ -112,8 +114,8 @@ class TacticalMinimap extends Control:
 
 	func _map_point(world: Vector3) -> Vector2:
 		return Vector2(
-			5.0 + (world.x + 21.0) / 42.0 * (size.x - 10.0),
-			size.y - 5.0 - (world.z + 21.0) / 42.0 * (size.y - 10.0)
+			5.0 + (world.x + game.ARENA_HALF_EXTENT) / (game.ARENA_HALF_EXTENT * 2.0) * (size.x - 10.0),
+			size.y - 5.0 - (world.z + game.ARENA_HALF_EXTENT) / (game.ARENA_HALF_EXTENT * 2.0) * (size.y - 10.0)
 		)
 
 	func _gui_input(event: InputEvent) -> void:
@@ -127,7 +129,7 @@ class TacticalMinimap extends Control:
 	func _world_point(local_point: Vector2) -> Vector3:
 		var x_ratio := clampf((local_point.x - 5.0) / maxf(size.x - 10.0, 1.0), 0.0, 1.0)
 		var z_ratio := clampf(1.0 - (local_point.y - 5.0) / maxf(size.y - 10.0, 1.0), 0.0, 1.0)
-		return Vector3(lerpf(-21.0, 21.0, x_ratio), 0.0, lerpf(-21.0, 21.0, z_ratio))
+		return Vector3(lerpf(-ARENA_HALF_EXTENT, ARENA_HALF_EXTENT, x_ratio), 0.0, lerpf(-ARENA_HALF_EXTENT, ARENA_HALF_EXTENT, z_ratio))
 
 func _ready() -> void:
 	_show_boot_screen("TATA MOBA\nMemulai aplikasi...")
@@ -164,6 +166,7 @@ func _initialize_game() -> void:
 	# diamond presentation is produced by the camera azimuth, not by rotating
 	# the root (which previously collapsed the two base corners onto one axis).
 	battlefield_root.rotation_degrees.y = 0.0
+	battlefield_root.scale = Vector3.ONE * ARENA_SCALE
 	add_child(battlefield_root)
 	await _set_boot_stage("Menyiapkan kamera...")
 	_build_camera()
@@ -901,8 +904,8 @@ func _pan_camera(screen_delta: Vector2) -> void:
 	# Screen drag pans the view in the opposite direction to the finger.
 	# Pan sensitivity follows zoom level; close-up views need finer movement.
 	var zoom_scale := camera_target_fov / 52.0
-	camera_pan_offset += (-camera_right * screen_delta.x + camera_forward * screen_delta.y) * CAMERA_PAN_SPEED * zoom_scale
-	# Keep the camera target over the actual 42x42 arena, never over an endless void.
+	camera_pan_offset += (-camera_right * screen_delta.x + camera_forward * screen_delta.y) * CAMERA_PAN_SPEED * ARENA_SCALE * zoom_scale
+	# Keep the camera target within the expanded battlefield bounds.
 	camera_pan_offset.x = clampf(camera_pan_offset.x, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
 	camera_pan_offset.z = clampf(camera_pan_offset.z, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
 
@@ -1211,7 +1214,7 @@ func _update_heroes(delta: float) -> void:
 			continue
 		var body: Node3D = hero["node"]
 		var previous_position := body.position
-		var home := Vector3(-15.0, 0.9, 15.0) if int(hero["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)
+		var home := (Vector3(-15.0, 0.9, 15.0) if int(hero["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)) * ARENA_SCALE
 		if body.global_position.distance_to(home) <= BASE_HEAL_RADIUS:
 			hero["hp"] = minf(HERO_MAX_HP, float(hero["hp"]) + BASE_HEAL_PER_SECOND * delta)
 		if bool(hero["player"]):
@@ -1514,7 +1517,7 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 	if target.is_empty():
 		return
 	var target_node: Node3D = target["node"]
-	var attack_range := 5.2 if multiplier > 1.5 else PLAYER_BASIC_ATTACK_RANGE
+	var attack_range := 5.2 * ARENA_SCALE if multiplier > 1.5 else PLAYER_BASIC_ATTACK_RANGE
 	if body.global_position.distance_to(target_node.global_position) > attack_range:
 		return
 	_fire_laser(body.global_position + Vector3(0, 0.82, 0), target_node.global_position + Vector3(0, 0.72, 0), int(hero["team"]))
@@ -1612,7 +1615,7 @@ func _update_unit_health_bars() -> void:
 
 func _is_hero_in_safe_base(hero_data: Dictionary) -> bool:
 	var hero_node := hero_data["node"] as Node3D
-	var base_position := Vector3(-15.0, 0.9, 15.0) if int(hero_data["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)
+	var base_position := (Vector3(-15.0, 0.9, 15.0) if int(hero_data["team"]) == BLUE else Vector3(15.0, 0.9, -15.0)) * ARENA_SCALE
 	return Vector2(hero_node.global_position.x, hero_node.global_position.z).distance_to(Vector2(base_position.x, base_position.z)) <= BASE_HEAL_RADIUS
 
 func _apply_damage(target: Dictionary, amount: float) -> void:
@@ -1708,7 +1711,7 @@ func _update_minions(delta: float) -> void:
 		var target := _nearest_lane_enemy_minion(body.global_position, team, lane_id)
 		if target.is_empty():
 			target = _lane_push_target(team, lane_id)
-		var attack_range := 2.1
+		var attack_range := 2.1 * ARENA_SCALE
 		if not target.is_empty() and body.global_position.distance_to((target["node"] as Node3D).global_position) <= attack_range:
 			if float(minion["cooldown"]) <= 0.0:
 				_apply_damage(target, 8.0 if target["kind"] == "minion" else 12.0)
@@ -1722,7 +1725,7 @@ func _update_minions(delta: float) -> void:
 
 func _nearest_lane_enemy_minion(origin: Vector3, own_team: int, lane_id: int) -> Dictionary:
 	var nearest: Dictionary = {}
-	var nearest_distance := 2.1
+	var nearest_distance := 2.1 * ARENA_SCALE
 	for enemy_minion in minions:
 		if int(enemy_minion["team"]) == own_team or int(enemy_minion["lane_id"]) != lane_id or float(enemy_minion["hp"]) <= 0.0:
 			continue
