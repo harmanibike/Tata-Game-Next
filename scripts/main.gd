@@ -1234,7 +1234,7 @@ func _update_heroes(delta: float) -> void:
 				else:
 					hero["recall_time"] = maxf(0.0, float(hero["recall_time"]) - delta)
 					if float(hero["recall_time"]) <= 0.0:
-						body.global_position = _base_safe_spawn(int(hero["team"]), int(hero["index"]))
+						body.position = _base_safe_spawn(int(hero["team"]), int(hero["index"]))
 						hero["hp"] = HERO_MAX_HP
 						hero["recall_cooldown"] = RECALL_COOLDOWN
 						if recall_button != null:
@@ -1723,7 +1723,7 @@ func _update_minions(delta: float) -> void:
 			# Advance only along this minion's Gold / Mid / EXP spline.
 			var next_progress := clampf(progress + float(minion["direction"]) * (1.25 / 42.0) * delta, 0.0, 1.0)
 			minion["progress"] = next_progress
-			body.global_position = _lane_point(lane_id, next_progress)
+			body.global_position = _lane_point(lane_id, next_progress) * ARENA_SCALE
 	minions = minions.filter(func(m): return float(m["hp"]) > 0.0)
 
 func _nearest_lane_enemy_minion(origin: Vector3, own_team: int, lane_id: int) -> Dictionary:
