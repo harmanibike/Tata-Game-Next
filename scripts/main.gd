@@ -471,20 +471,20 @@ func _add_ground_fern(pos: Vector3) -> void:
 		battlefield_root.add_child(blade)
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
-	# Three-lane MOBA layout: Mid is the direct diagonal route, while Gold
-	# and EXP bend around opposite outer jungle edges before reaching red base.
-	# All three routes cross the river at separate, matching bridge locations.
-	if lane_id == 0: # Gold Lane: outer route on the north-west side
+	# Mid stays on the direct diagonal. Gold and EXP fan outward toward
+	# opposite arena edges, leaving wider jungle corridors between each lane.
+	# Their river crossings remain aligned with the three existing bridges.
+	if lane_id == 0: # Gold Lane: outer north-west corridor
 		return [
-			Vector3(-16,0.18,14), Vector3(-18,0.18,8), Vector3(-16,0.18,2),
-			Vector3(-12,0.18,-3), Vector3(-6,0.18,-6), Vector3(0,0.18,-9),
-			Vector3(7,0.18,-14), Vector3(14,0.18,-17)
+			Vector3(-16,0.18,14), Vector3(-19,0.18,8), Vector3(-19,0.18,1),
+			Vector3(-15,0.18,-5), Vector3(-6,0.18,-6), Vector3(0,0.18,-12),
+			Vector3(8,0.18,-18), Vector3(14,0.18,-17)
 		]
-	if lane_id == 2: # EXP Lane: outer route on the south-east side
+	if lane_id == 2: # EXP Lane: outer south-east corridor
 		return [
-			Vector3(-14,0.18,17), Vector3(-8,0.18,18), Vector3(-2,0.18,16),
-			Vector3(3,0.18,11), Vector3(6,0.18,6), Vector3(9,0.18,0),
-			Vector3(14,0.18,-7), Vector3(17,0.18,-14)
+			Vector3(-14,0.18,17), Vector3(-8,0.18,19), Vector3(-1,0.18,19),
+			Vector3(5,0.18,15), Vector3(6,0.18,6), Vector3(12,0.18,0),
+			Vector3(18,0.18,-8), Vector3(17,0.18,-14)
 		]
 	return [ # Mid Lane: direct central route
 		Vector3(-18,0.18,18), Vector3(-12,0.18,12), Vector3(-6,0.18,6),
