@@ -1254,7 +1254,7 @@ func _ai_hero(hero: Dictionary, delta: float) -> void:
 	elif distance > desired_range:
 		body.position += direction.normalized() * move_speed * delta
 	# Role-specific ability timing: mage/ranger engage from range, assassin saves burst for heroes.
-	var is_hero_target := target.get("kind", "") == "hero"
+	var is_hero_target: bool = str(target.get("kind", "")) == "hero"
 	var skill_range := 5.5
 	var ultimate_range := 7.0
 	if role == 1:
