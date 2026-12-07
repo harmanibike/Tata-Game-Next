@@ -260,6 +260,15 @@ func _build_arena() -> void:
 	# Stone outcrops and rune markers make the lanes and river crossings readable.
 	for marker in [Vector3(-6,0.18,-6), Vector3(0,0.18,0), Vector3(6,0.18,6)]:
 		_add_cylinder("River crossing rune", marker + Vector3(0,0.13,0), 0.52, 0.10, Color(0.28,0.68,0.78))
+	# Low perimeter outcrops make the battlefield feel like a bounded arena island.
+	# Gaps remain clear beside the outer lanes so minions and heroes are never obstructed.
+	for side in [-1.0, 1.0]:
+		for edge_index in range(5):
+			var edge_offset := -15.0 + float(edge_index) * 7.5
+			var side_wall := _add_box("Outer arena cliff stone", Vector3(side * 20.35, 0.18, edge_offset), Vector3(0.72, 0.42, 5.1), Color(0.25, 0.30, 0.29))
+			var side_moss := _add_box("Outer arena moss trim", Vector3(side * 20.35, 0.405, edge_offset), Vector3(0.76, 0.055, 4.2), Color(0.20, 0.38, 0.23))
+			var end_wall := _add_box("Outer arena cliff stone", Vector3(edge_offset, 0.18, side * 20.35), Vector3(5.1, 0.42, 0.72), Color(0.25, 0.30, 0.29))
+			var end_moss := _add_box("Outer arena moss trim", Vector3(edge_offset, 0.405, side * 20.35), Vector3(4.2, 0.055, 0.76), Color(0.20, 0.38, 0.23))
 	# Team base platforms sit at opposite diagonal corners.
 	_add_cylinder("Blue base platform", Vector3(-15,0.20,15), 3.5, 0.38, Color(0.10,0.28,0.53))
 	_add_cylinder("Red base platform", Vector3(15,0.20,-15), 3.5, 0.38, Color(0.52,0.18,0.14))
@@ -499,15 +508,34 @@ func _lane_point(lane_id: int, progress: float) -> Vector3:
 	return points[points.size() - 1]
 
 func _build_jungle_camps() -> void:
-	# Neutral camps occupy mirrored jungle pockets on both halves of the map.
+	# Four neutral camps use distinct rune colors and stone landmarks for quick recognition.
 	var camp_positions := [
 		Vector3(-8.0, 0.0, -8.0), Vector3(8.0, 0.0, -8.0),
 		Vector3(-8.0, 0.0, 8.0), Vector3(8.0, 0.0, 8.0)
 	]
+	var camp_tints := [
+		Color(0.35, 0.78, 0.46), Color(0.28, 0.66, 0.92),
+		Color(0.78, 0.58, 0.30), Color(0.70, 0.42, 0.86)
+	]
 	for i in range(camp_positions.size()):
 		var pos: Vector3 = camp_positions[i]
-		_add_cylinder("Jungle camp stone ring", pos + Vector3(0, 0.12, 0), 1.55, 0.24, Color(0.25, 0.31, 0.22))
-		_add_cylinder("Jungle camp rune", pos + Vector3(0, 0.26, 0), 0.95, 0.035, Color(0.48, 0.65, 0.30))
+		var tint: Color = camp_tints[i]
+		_add_cylinder("Jungle camp stone ring", pos + Vector3(0, 0.12, 0), 1.62, 0.24, Color(0.25, 0.31, 0.22))
+		_add_cylinder("Jungle camp rune", pos + Vector3(0, 0.26, 0), 1.08, 0.045, tint.darkened(0.18))
+		# Four short standing stones frame the camp without blocking monster movement.
+		for stone_index in range(4):
+			var angle := float(stone_index) * PI * 0.5 + float(i) * 0.22
+			var stone_pos := pos + Vector3(cos(angle) * 1.48, 0.0, sin(angle) * 1.48)
+			var standing_stone := _add_cylinder("Jungle camp standing stone", stone_pos + Vector3(0, 0.43, 0), 0.22, 0.86, Color(0.32, 0.36, 0.31))
+			standing_stone.rotation.z = cos(angle) * 0.10
+			var rune_gem := MeshInstance3D.new()
+			var rune_mesh := SphereMesh.new()
+			rune_mesh.radius = 0.105
+			rune_mesh.height = 0.20
+			rune_gem.mesh = rune_mesh
+			rune_gem.position = stone_pos + Vector3(0, 0.88, 0)
+			rune_gem.material_override = _emissive_material(tint, 0.48)
+			battlefield_root.add_child(rune_gem)
 		var monster := Node3D.new()
 		monster.name = "Neutral Jungle Guardian " + str(i + 1)
 		monster.position = pos + Vector3(0, 0.72, 0)
