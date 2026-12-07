@@ -75,7 +75,7 @@ class TacticalMinimap extends Control:
 		if game == null:
 			return
 		for lane_id in range(3):
-			var points: Array[Vector3] = game._lane_points(lane_id)
+			var points: Array[Vector3] = game._sample_smooth_lane_points(game._lane_points(lane_id))
 			var line := PackedVector2Array()
 			for point in points:
 				line.append(_map_point(point * 1.35))
@@ -344,9 +344,7 @@ func _create_organic_lane_mesh(a: Vector3, b: Vector3, width: float) -> ArrayMes
 		surface.add_vertex(center - side * half_width + Vector3(0, 0.018, 0))
 	return surface.commit()
 
-func _create_smooth_lane_mesh(points: Array[Vector3], width: float, y_offset: float) -> ArrayMesh:
-	# Catmull-Rom sampling creates one continuous ribbon instead of visibly
-	# disconnected straight road pieces at every control point.
+func _sample_smooth_lane_points(points: Array[Vector3]) -> Array[Vector3]:
 	var sampled: Array[Vector3] = []
 	var subdivisions := 12
 	for segment_index in range(points.size() - 1):
@@ -361,6 +359,11 @@ func _create_smooth_lane_mesh(points: Array[Vector3], width: float, y_offset: fl
 			var point := 0.5 * ((2.0 * p1) + (-p0 + p2) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t2 + (-p0 + 3.0 * p1 - 3.0 * p2 + p3) * t3)
 			sampled.append(point)
 	sampled.append(points[points.size() - 1])
+	return sampled
+
+func _create_smooth_lane_mesh(points: Array[Vector3], width: float, y_offset: float) -> ArrayMesh:
+	# The mesh and unit navigation share the same Catmull-Rom samples.
+	var sampled := _sample_smooth_lane_points(points)
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
 	var travelled := 0.0
@@ -565,7 +568,7 @@ func _lane_points(lane_id: int) -> Array[Vector3]:
 	return points
 
 func _lane_point(lane_id: int, progress: float) -> Vector3:
-	var points := _lane_points(lane_id)
+	var points := _sample_smooth_lane_points(_lane_points(lane_id))
 	var lengths: Array[float] = []
 	var total := 0.0
 	for i in range(points.size() - 1):
