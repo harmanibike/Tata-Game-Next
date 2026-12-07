@@ -1074,6 +1074,65 @@ func _spawn_hero(team: int, spawn: Vector3, is_player: bool, index: int) -> void
 		dagger.size = Vector3(0.07, 0.48, 0.08)
 		_add_hero_part(visual, dagger, Vector3(-0.53, 0.06, -0.02), accent, Vector3(0, 0, 20))
 		_add_hero_part(visual, dagger, Vector3(0.53, 0.06, -0.02), accent, Vector3(0, 0, -20))
+	# Stronger silhouettes make each class readable at normal battle zoom.
+	if index == 0:
+		# FIGHTER: balanced heavy armor, reinforced forearms and a broad greatsword.
+		var fighter_pauldron := SphereMesh.new()
+		fighter_pauldron.radius = 0.25
+		fighter_pauldron.height = 0.34
+		_add_hero_part(visual, fighter_pauldron, Vector3(-0.43, 0.48, 0.02), accent)
+		var fighter_guard := BoxMesh.new()
+		fighter_guard.size = Vector3(0.18, 0.34, 0.22)
+		_add_hero_part(visual, fighter_guard, Vector3(0.48, -0.02, -0.02), accent.lightened(0.12))
+		var sword_glow := BoxMesh.new()
+		sword_glow.size = Vector3(0.035, 0.58, 0.035)
+		_add_hero_part(visual, sword_glow, Vector3(0.59, 0.12, -0.075), Color(1.0, 0.88, 0.55), Vector3(0, 0, -22))
+	elif index == 1:
+		# MAGE: long robe silhouette and floating arcane rune above the staff.
+		var robe := CylinderMesh.new()
+		robe.top_radius = 0.28
+		robe.bottom_radius = 0.48
+		robe.height = 0.72
+		_add_hero_part(visual, robe, Vector3(0, -0.28, 0.02), Color(0.16, 0.22, 0.48))
+		var rune_ring := TorusMesh.new()
+		rune_ring.inner_radius = 0.19
+		rune_ring.outer_radius = 0.25
+		_add_hero_part(visual, rune_ring, Vector3(0.68, 1.08, 0), Color(0.35, 0.88, 1.0), Vector3(90, 0, 0))
+	elif index == 2:
+		# TANK: wider plated torso, oversized pauldrons and a reinforced shield.
+		var tank_chest := BoxMesh.new()
+		tank_chest.size = Vector3(0.62, 0.48, 0.20)
+		_add_hero_part(visual, tank_chest, Vector3(0, 0.20, -0.31), accent.darkened(0.12))
+		var tank_pauldron := SphereMesh.new()
+		tank_pauldron.radius = 0.30
+		tank_pauldron.height = 0.42
+		_add_hero_part(visual, tank_pauldron, Vector3(0.42, 0.48, 0), accent)
+		var shield_rim := BoxMesh.new()
+		shield_rim.size = Vector3(0.24, 1.02, 0.72)
+		_add_hero_part(visual, shield_rim, Vector3(-0.61, 0.08, -0.08), Color(0.82, 0.88, 0.82), Vector3(0, 0, 8))
+	elif index == 3:
+		# MARKSMAN: light shoulder armor and a clear bowstring line.
+		var quiver := CylinderMesh.new()
+		quiver.top_radius = 0.09
+		quiver.bottom_radius = 0.13
+		quiver.height = 0.58
+		_add_hero_part(visual, quiver, Vector3(-0.28, 0.16, 0.34), Color(0.48, 0.27, 0.12), Vector3(12, 0, -8))
+		var bowstring := BoxMesh.new()
+		bowstring.size = Vector3(0.025, 0.66, 0.025)
+		_add_hero_part(visual, bowstring, Vector3(0.62, 0.18, 0.035), Color(0.94, 0.90, 0.72))
+	else:
+		# ASSASSIN: narrow hooded silhouette, dark mantle and twin curved blades.
+		var assassin_hood := SphereMesh.new()
+		assassin_hood.radius = 0.34
+		assassin_hood.height = 0.62
+		_add_hero_part(visual, assassin_hood, Vector3(0, 0.82, 0.12), Color(0.12, 0.09, 0.20))
+		var assassin_cape := BoxMesh.new()
+		assassin_cape.size = Vector3(0.52, 0.88, 0.16)
+		_add_hero_part(visual, assassin_cape, Vector3(0, -0.03, 0.38), Color(0.10, 0.075, 0.16), Vector3(8, 0, 0))
+		for blade_side in [-1.0, 1.0]:
+			var curved_blade := BoxMesh.new()
+			curved_blade.size = Vector3(0.09, 0.58, 0.10)
+			_add_hero_part(visual, curved_blade, Vector3(blade_side * 0.57, 0.02, -0.10), Color(0.78, 0.72, 0.96), Vector3(0, 0, blade_side * -28.0))
 	# A short back mantle adds a unique outline without heavy polygon cost.
 	if index == 1 or index == 4:
 		var mantle := BoxMesh.new()
