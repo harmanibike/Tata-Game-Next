@@ -452,6 +452,12 @@ func _build_ui() -> void:
 	_add_camera_button(layer, "NORMAL", Vector2(-214, 16), 40.0)
 	_add_camera_button(layer, "MAP", Vector2(-142, 16), 58.0)
 	_add_camera_reset_button(layer, Vector2(-70, 16))
+	# Quick navigation to important map regions without moving any battlefield units.
+	_add_camera_focus_button(layer, "BLUE", Vector2(-286, 62), Vector3(-15.0, 0.0, 15.0))
+	_add_camera_focus_button(layer, "GOLD", Vector2(-230, 62), _lane_point(0, 0.50))
+	_add_camera_focus_button(layer, "MID", Vector2(-174, 62), _lane_point(1, 0.50))
+	_add_camera_focus_button(layer, "EXP", Vector2(-118, 62), _lane_point(2, 0.50))
+	_add_camera_focus_button(layer, "RED", Vector2(-62, 62), Vector3(15.0, 0.0, -15.0))
 
 	joystick_area = Control.new()
 	joystick_area.name = "FloatingMovementJoystick"
@@ -542,6 +548,29 @@ func _add_camera_reset_button(parent: Node, offset: Vector2) -> void:
 	button.pressed.connect(_reset_camera_view)
 	parent.add_child(button)
 	camera_buttons.append(button)
+
+func _add_camera_focus_button(parent: Node, caption: String, offset: Vector2, world_position: Vector3) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.anchor_left = 1.0
+	button.anchor_right = 1.0
+	button.anchor_top = 0.0
+	button.anchor_bottom = 0.0
+	button.position = offset
+	button.size = Vector2(52, 34)
+	button.add_theme_font_size_override("font_size", 10)
+	button.modulate = Color(0.82, 0.90, 1.0, 0.94)
+	button.pressed.connect(func(): _set_camera_focus(world_position))
+	parent.add_child(button)
+	camera_buttons.append(button)
+
+func _set_camera_focus(world_position: Vector3) -> void:
+	camera_pan_offset = Vector3(
+		clampf(world_position.x, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT),
+		0.0,
+		clampf(world_position.z, -CAMERA_PAN_LIMIT, CAMERA_PAN_LIMIT)
+	)
+	camera_target_fov = 40.0
 
 func _set_camera_zoom(target_fov: float) -> void:
 	camera_target_fov = clampf(target_fov, MIN_CAMERA_FOV, MAX_CAMERA_FOV)
