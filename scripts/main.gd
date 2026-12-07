@@ -55,8 +55,8 @@ var camera_buttons: Array[Button] = []
 var minimap_control: TacticalMinimap
 var lane_dirt_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
-const TURRET_ATTACK_RANGE := 7.0 * ARENA_SCALE
-const PLAYER_BASIC_ATTACK_RANGE := 3.8 * ARENA_SCALE
+const TURRET_ATTACK_RANGE := 7.0
+const PLAYER_BASIC_ATTACK_RANGE := 3.8
 const CAMERA_FOLLOW_OFFSET := Vector3(33.75, 59.4, 33.75)
 const CAMERA_INTRO_DURATION := 2.8
 var camera_intro_elapsed := 0.0
@@ -680,11 +680,11 @@ func _build_ui() -> void:
 	_add_camera_button(layer, "MAP", Vector2(-142, 16), 58.0)
 	_add_camera_reset_button(layer, Vector2(-70, 16))
 	# Quick navigation to important map regions without moving any battlefield units.
-	_add_camera_focus_button(layer, "BLUE", Vector2(-286, 62), Vector3(-15.0, 0.0, 15.0))
-	_add_camera_focus_button(layer, "GOLD", Vector2(-230, 62), _lane_point(0, 0.50))
-	_add_camera_focus_button(layer, "MID", Vector2(-174, 62), _lane_point(1, 0.50))
-	_add_camera_focus_button(layer, "EXP", Vector2(-118, 62), _lane_point(2, 0.50))
-	_add_camera_focus_button(layer, "RED", Vector2(-62, 62), Vector3(15.0, 0.0, -15.0))
+	_add_camera_focus_button(layer, "BLUE", Vector2(-286, 62), Vector3(-15.0, 0.0, 15.0) * ARENA_SCALE)
+	_add_camera_focus_button(layer, "GOLD", Vector2(-230, 62), _lane_point(0, 0.50) * ARENA_SCALE)
+	_add_camera_focus_button(layer, "MID", Vector2(-174, 62), _lane_point(1, 0.50) * ARENA_SCALE)
+	_add_camera_focus_button(layer, "EXP", Vector2(-118, 62), _lane_point(2, 0.50) * ARENA_SCALE)
+	_add_camera_focus_button(layer, "RED", Vector2(-62, 62), Vector3(15.0, 0.0, -15.0) * ARENA_SCALE)
 
 	joystick_area = Control.new()
 	joystick_area.name = "FloatingMovementJoystick"
@@ -1484,6 +1484,8 @@ func _cast_hero_ability(hero: Dictionary, ultimate: bool) -> bool:
 		4: # Assassin: high single-target burst.
 			power = 2.8 if not ultimate else 4.8
 			reach = 6.0 if not ultimate else 7.0
+	reach *= ARENA_SCALE
+	radius *= ARENA_SCALE
 	if distance > reach:
 		return false
 	if role == 2 and not ultimate:
@@ -1518,7 +1520,7 @@ func _deal_attack(hero: Dictionary, multiplier: float) -> void:
 	if target.is_empty():
 		return
 	var target_node: Node3D = target["node"]
-	var attack_range := 5.2 * ARENA_SCALE if multiplier > 1.5 else PLAYER_BASIC_ATTACK_RANGE
+	var attack_range := (5.2 if multiplier > 1.5 else PLAYER_BASIC_ATTACK_RANGE) * ARENA_SCALE
 	if body.global_position.distance_to(target_node.global_position) > attack_range:
 		return
 	_fire_laser(body.global_position + Vector3(0, 0.82, 0), target_node.global_position + Vector3(0, 0.72, 0), int(hero["team"]))
@@ -1823,7 +1825,7 @@ func _update_turrets(delta: float) -> void:
 			continue
 		var body := turret["node"] as Node3D
 		var target: Dictionary = {}
-		var nearest_distance := TURRET_ATTACK_RANGE
+		var nearest_distance := TURRET_ATTACK_RANGE * ARENA_SCALE
 		for enemy_minion in minions:
 			if int(enemy_minion["team"]) == int(turret["team"]) or int(enemy_minion["lane_id"]) != int(turret["lane_id"]) or float(enemy_minion["hp"]) <= 0.0:
 				continue
