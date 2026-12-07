@@ -961,15 +961,15 @@ func _build_camera() -> void:
 	_add_team_base_light(Vector3(15.0,2.6,-15.0), Color(1.0,0.30,0.20))
 	battlefield_camera = Camera3D.new()
 	battlefield_camera.name = "BattlefieldCamera"
-	# Start with a balanced overview of the complete arena. The intro framing
-	# prevents the blue spawn at the map edge from pushing the battlefield aside.
+	# Start at the same close-follow zoom used during normal play, so the Hero
+	# and nearby battlefield are readable immediately instead of easing out from
+	# a distant 52-degree overview on the first frames.
 	battlefield_camera.position = CAMERA_FOLLOW_OFFSET
-	battlefield_camera.fov = 52.0
+	battlefield_camera.fov = camera_target_fov
 	battlefield_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	add_child(battlefield_camera)
-	battlefield_camera.look_at(Vector3.ZERO,Vector3.UP)
+	battlefield_camera.look_at(Vector3.ZERO, Vector3.UP)
 	battlefield_camera.make_current()
-	camera_target_fov = battlefield_camera.fov
 
 func _build_ui() -> void:
 	var layer := CanvasLayer.new()
