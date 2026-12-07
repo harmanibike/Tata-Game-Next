@@ -265,6 +265,21 @@ func _build_arena() -> void:
 	_add_cylinder("Red base platform", Vector3(15,0.20,-15), 3.5, 0.38, Color(0.52,0.18,0.14))
 	_add_base_gate(Vector3(-15,0.45,15), Color(0.18,0.52,0.95))
 	_add_base_gate(Vector3(15,0.45,-15), Color(0.95,0.30,0.20))
+	# Distinctive crystal gardens make each team base readable from the overview.
+	_add_base_crystal_garden(Vector3(-15,0.0,15), Color(0.18,0.58,1.0))
+	_add_base_crystal_garden(Vector3(15,0.0,-15), Color(1.0,0.30,0.20))
+	# Small neutral rune beacons provide visual landmarks without blocking lane traffic.
+	for lane_id in range(3):
+		var lane_points := _lane_points(lane_id)
+		for point_index in [2, 5]:
+			_add_lane_beacon(lane_points[point_index], Color(0.30,0.68,0.72))
+	# Scattered ground accents soften the large grass areas while keeping paths clear.
+	for detail_pos in [
+		Vector3(-9,0.14,4), Vector3(-4,0.14,10), Vector3(4,0.14,8),
+		Vector3(9,0.14,3), Vector3(8,0.14,-5), Vector3(3,0.14,-11),
+		Vector3(-8,0.14,-5), Vector3(-10,0.14,-1)
+	]:
+		_add_ground_fern(detail_pos)
 
 func _add_lane_path(label: String, points: Array[Vector3], width: float, tint: Color) -> void:
 	for i in range(points.size() - 1):
@@ -379,6 +394,59 @@ func _add_base_gate(pos: Vector3, tint: Color) -> void:
 	var left_pillar := _add_cylinder("Base gate pillar", pos + Vector3(-2.15, 0.85, 0), 0.48, 1.7, tint)
 	var right_pillar := _add_cylinder("Base gate pillar", pos + Vector3(2.15, 0.85, 0), 0.48, 1.7, tint)
 	_add_box("Base gate lintel", pos + Vector3(0, 1.72, 0), Vector3(4.8, 0.42, 0.62), tint)
+
+func _add_base_crystal_garden(center: Vector3, tint: Color) -> void:
+	# A low ring and four small crystal spires frame the Nexus, not the spawn point.
+	var ring := _add_cylinder("Base crystal garden ring", center + Vector3(0,0.24,0), 3.05, 0.16, tint.darkened(0.48))
+	ring.rotation.x = 0.0
+	for offset in [Vector3(-2.35,0,0), Vector3(2.35,0,0), Vector3(0,0,-2.35), Vector3(0,0,2.35)]:
+		var pylon := Node3D.new()
+		pylon.name = "Base crystal pylon"
+		pylon.position = center + offset
+		battlefield_root.add_child(pylon)
+		var foot := MeshInstance3D.new()
+		var foot_mesh := CylinderMesh.new()
+		foot_mesh.top_radius = 0.28
+		foot_mesh.bottom_radius = 0.42
+		foot_mesh.height = 0.52
+		foot.mesh = foot_mesh
+		foot.position.y = 0.42
+		foot.material_override = _material(tint.darkened(0.38))
+		pylon.add_child(foot)
+		var crystal := MeshInstance3D.new()
+		var crystal_mesh := SphereMesh.new()
+		crystal_mesh.radius = 0.27
+		crystal_mesh.height = 0.78
+		crystal.mesh = crystal_mesh
+		crystal.position.y = 0.95
+		crystal.scale = Vector3(0.72,1.45,0.72)
+		crystal.material_override = _material(tint.lightened(0.24))
+		pylon.add_child(crystal)
+
+func _add_lane_beacon(pos: Vector3, tint: Color) -> void:
+	var base := _add_cylinder("Lane rune beacon base", pos + Vector3(0,0.10,0), 0.38, 0.18, Color(0.25,0.31,0.29))
+	var rune := _add_cylinder("Lane rune beacon", pos + Vector3(0,0.23,0), 0.22, 0.10, tint)
+	rune.rotation.x = 0.0
+	var gem := MeshInstance3D.new()
+	var gem_mesh := SphereMesh.new()
+	gem_mesh.radius = 0.16
+	gem_mesh.height = 0.34
+	gem.mesh = gem_mesh
+	gem.position = pos + Vector3(0,0.52,0)
+	gem.material_override = _material(tint.lightened(0.32))
+	battlefield_root.add_child(gem)
+
+func _add_ground_fern(pos: Vector3) -> void:
+	for blade_index in range(3):
+		var blade := MeshInstance3D.new()
+		var blade_mesh := BoxMesh.new()
+		blade_mesh.size = Vector3(0.10,0.42,0.62)
+		blade.mesh = blade_mesh
+		blade.position = pos + Vector3((float(blade_index)-1.0)*0.18,0.20,0)
+		blade.rotation.y = float(blade_index-1)*0.48
+		blade.rotation.x = -0.22
+		blade.material_override = _material(Color(0.13,0.34,0.15))
+		battlefield_root.add_child(blade)
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
 	# Three-lane MOBA layout: Mid is the direct diagonal route, while Gold
