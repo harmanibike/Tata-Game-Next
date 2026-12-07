@@ -225,9 +225,9 @@ func _build_arena() -> void:
 	_add_lane_path("EXP Lane", _lane_points(2), 6.0, Color(0.48,0.43,0.34))
 	# Winding river crosses the three routes; stone bridges mark crossings.
 	var river: Array[Vector3] = [
-		Vector3(-17,0.14,-15), Vector3(-11,0.14,-10), Vector3(-6,0.14,-5),
-		Vector3(0,0.14,0), Vector3(6,0.14,6), Vector3(11,0.14,11),
-		Vector3(17,0.14,16)
+		Vector3(-17,0.14,-17), Vector3(-12,0.14,-11), Vector3(-7,0.14,-6),
+		Vector3(0,0.14,0), Vector3(7,0.14,6), Vector3(12,0.14,11),
+		Vector3(17,0.14,17)
 	]
 	_add_lane_path("River channel", river, 2.5, Color(0.035,0.20,0.28))
 	var water: Array[Vector3] = river.duplicate()
@@ -499,6 +499,29 @@ func _add_ground_fern(pos: Vector3) -> void:
 		blade.rotation.x = -0.22
 		blade.material_override = _material(Color(0.13,0.34,0.15))
 		battlefield_root.add_child(blade)
+
+func _lane_points(lane_id: int) -> Array[Vector3]:
+	# Symmetric three-lane MOBA layout. Gold and EXP fan out as mirrored
+	# curves around Mid, then all three routes converge at the enemy base.
+	var lane_offset := 0.0
+	if lane_id == 0:
+		lane_offset = -5.2
+	elif lane_id == 2:
+		lane_offset = 5.2
+	var centerline: Array[Vector2] = [
+		Vector2(-15.0, 15.0), Vector2(-12.0, 12.0),
+		Vector2(-8.0, 8.0), Vector2(-4.0, 4.0),
+		Vector2(0.0, 0.0), Vector2(4.0, -4.0),
+		Vector2(8.0, -8.0), Vector2(12.0, -12.0),
+		Vector2(15.0, -15.0)
+	]
+	var points: Array[Vector3] = []
+	for i in range(centerline.size()):
+		var t := float(i) / float(centerline.size() - 1)
+		var fan := sin(PI * t) * lane_offset
+		var center := centerline[i] + Vector2(0.7071, 0.7071) * fan
+		points.append(Vector3(center.x, 0.18, center.y))
+	return points
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
 	# Mid stays on the direct diagonal. Gold and EXP fan outward toward
