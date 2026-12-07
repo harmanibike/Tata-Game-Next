@@ -76,6 +76,8 @@ var forest_grass_material: StandardMaterial3D
 var stone_surface_material: StandardMaterial3D
 var rock_surface_material: StandardMaterial3D
 var lane_shoulder_material: StandardMaterial3D
+var foliage_surface_materials: Dictionary = {}
+var bark_surface_material: StandardMaterial3D
 var player_attack_ring: MeshInstance3D
 var enemy_fog_overlay: MeshInstance3D
 var enemy_area_revealed := false
@@ -295,8 +297,10 @@ func _build_arena() -> void:
 	for side in [-1.0,1.0]:
 		for i in range(5):
 			var p := Vector3(side * (5.5 + float(i % 2) * 2.0), 0.16, -13.0 + float(i) * 6.0)
-			_add_box("Jungle brush patch", p, Vector3(3.0,0.10,2.4), Color(0.045,0.14,0.065))
-			_add_cylinder("Jungle boulder", p + Vector3(side*1.8,0.42,1.0), 0.62, 0.82, Color(0.34,0.37,0.30))
+			var brush_patch := _add_box("Jungle brush patch", p, Vector3(3.0,0.10,2.4), Color(0.045,0.14,0.065))
+			brush_patch.material_override = _forest_grass_material()
+			var jungle_boulder := _add_cylinder("Jungle boulder", p + Vector3(side*1.8,0.42,1.0), 0.62, 0.82, Color(0.34,0.37,0.30))
+			jungle_boulder.material_override = _rock_surface_material()
 	# Dense but lightweight tree clusters frame the jungle and outer edges.
 	var tree_positions: Array[Vector3] = [
 		Vector3(-17,0.0,5), Vector3(-15,0.0,1), Vector3(-13,0.0,-4),
@@ -438,6 +442,32 @@ func _rock_surface_material() -> StandardMaterial3D:
 	rock_surface_material.uv1_scale = Vector3(1.8, 1.8, 1.8)
 	rock_surface_material.roughness = 0.99
 	return rock_surface_material
+
+func _foliage_surface_material(tint: Color) -> StandardMaterial3D:
+	var key := tint.to_html(false)
+	if foliage_surface_materials.has(key):
+		return foliage_surface_materials[key] as StandardMaterial3D
+	var material := StandardMaterial3D.new()
+	material.albedo_color = tint
+	material.albedo_texture = _make_surface_noise(0.20, 4)
+	material.normal_enabled = true
+	material.normal_texture = _make_surface_noise(0.20, 4, true)
+	material.uv1_scale = Vector3(1.8, 1.0, 1.8)
+	material.roughness = 1.0
+	foliage_surface_materials[key] = material
+	return material
+
+func _bark_surface_material() -> StandardMaterial3D:
+	if bark_surface_material != null:
+		return bark_surface_material
+	bark_surface_material = StandardMaterial3D.new()
+	bark_surface_material.albedo_color = Color(0.29, 0.19, 0.11)
+	bark_surface_material.albedo_texture = _make_surface_noise(0.28, 4)
+	bark_surface_material.normal_enabled = true
+	bark_surface_material.normal_texture = _make_surface_noise(0.28, 4, true)
+	bark_surface_material.uv1_scale = Vector3(1.0, 2.2, 1.0)
+	bark_surface_material.roughness = 1.0
+	return bark_surface_material
 
 func _create_organic_lane_mesh(a: Vector3, b: Vector3, width: float) -> ArrayMesh:
 	var surface := SurfaceTool.new()
@@ -651,7 +681,7 @@ func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
 	trunk_mesh.height = 1.65 * scale_factor
 	trunk.mesh = trunk_mesh
 	trunk.position = pos + Vector3(0, 0.82 * scale_factor, 0)
-	trunk.material_override = _material(Color(0.24, 0.15, 0.085))
+	trunk.material_override = _bark_surface_material()
 	battlefield_root.add_child(trunk)
 	var roots := MeshInstance3D.new()
 	var root_mesh := SphereMesh.new()
@@ -659,7 +689,7 @@ func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
 	root_mesh.height = 0.34 * scale_factor
 	roots.mesh = root_mesh
 	roots.position = pos + Vector3(0, 0.18 * scale_factor, 0)
-	roots.material_override = _material(Color(0.30, 0.20, 0.11))
+	roots.material_override = _bark_surface_material()
 	battlefield_root.add_child(roots)
 	var leaf_colors := [Color(0.075, 0.24, 0.105), Color(0.10, 0.32, 0.13), Color(0.16, 0.39, 0.17)]
 	for crown_index in range(3):
@@ -670,7 +700,7 @@ func _add_jungle_tree(pos: Vector3, scale_factor: float) -> void:
 		crown.mesh = crown_mesh
 		var spread := Vector3(float(crown_index - 1) * 0.48, 1.55 + float(crown_index % 2) * 0.38, float((crown_index % 2) * 2 - 1) * 0.22) * scale_factor
 		crown.position = pos + spread
-		crown.material_override = _material(leaf_colors[crown_index])
+		crown.material_override = _foliage_surface_material(leaf_colors[crown_index])
 		battlefield_root.add_child(crown)
 	# Small ground cover at the tree foot.
 	_add_bush(pos + Vector3(0.85 * scale_factor, 0.12, 0.45 * scale_factor), 0.58 * scale_factor)
@@ -683,7 +713,7 @@ func _add_bush(pos: Vector3, scale_factor: float) -> void:
 		leaf_mesh.height = 0.55 * scale_factor
 		leaf.mesh = leaf_mesh
 		leaf.position = pos + Vector3((float(i) - 1.0) * 0.34 * scale_factor, 0.18 * scale_factor, 0.0)
-		leaf.material_override = _material(Color(0.07, 0.25 + float(i) * 0.025, 0.10))
+		leaf.material_override = _foliage_surface_material(Color(0.07, 0.25 + float(i) * 0.025, 0.10))
 		battlefield_root.add_child(leaf)
 
 func _add_rock(pos: Vector3, scale_factor: float, tint: Color) -> void:
@@ -753,7 +783,7 @@ func _add_ground_fern(pos: Vector3) -> void:
 		blade.position = pos + Vector3((float(blade_index)-1.0)*0.18,0.20,0)
 		blade.rotation.y = float(blade_index-1)*0.48
 		blade.rotation.x = -0.22
-		blade.material_override = _material(Color(0.13,0.34,0.15))
+		blade.material_override = _foliage_surface_material(Color(0.13,0.34,0.15))
 		battlefield_root.add_child(blade)
 
 func _lane_points(lane_id: int) -> Array[Vector3]:
