@@ -81,7 +81,7 @@ class TacticalMinimap extends Control:
 				line.append(_map_point(point * 1.35))
 			draw_polyline(line, Color(0.66, 0.62, 0.49, 0.95), 3.2, true)
 		var blue_base := _map_point(Vector3(-15.0, 0.0, 15.0) * 1.35)
-		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * game.ARENA_SCALE)
+		var red_base := _map_point(Vector3(15.0, 0.0, -15.0) * 1.35)
 		draw_circle(blue_base, 6.0, Color(0.16, 0.55, 1.0))
 		draw_circle(red_base, 6.0, Color(1.0, 0.24, 0.17))
 		for structure in game.structures:
@@ -115,7 +115,7 @@ class TacticalMinimap extends Control:
 
 	func _map_point(world: Vector3) -> Vector2:
 		return Vector2(
-			5.0 + (world.x + MAP_HALF_EXTENT) / (game.ARENA_HALF_EXTENT * 2.0) * (size.x - 10.0),
+			5.0 + (world.x + MAP_HALF_EXTENT) / (MAP_HALF_EXTENT * 2.0) * (size.x - 10.0),
 			size.y - 5.0 - (world.z + game.ARENA_HALF_EXTENT) / (game.ARENA_HALF_EXTENT * 2.0) * (size.y - 10.0)
 		)
 
