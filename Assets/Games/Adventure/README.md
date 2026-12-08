@@ -55,3 +55,13 @@ Catatan: animasi dan tampilan karakter belum diuji di Unity Editor pada perangka
 - Dekorasi dibuat secara prosedural dari sprite sederhana; belum menggunakan paket aset eksternal.
 
 Catatan: ini peningkatan visual prototipe, belum hasil final. Perlu pemeriksaan di Unity Editor untuk memastikan urutan render, skala objek, dan performa pada perangkat Android.
+
+
+## Peningkatan visual bergaya ilustrasi 2D
+
+- Platform memakai tekstur prosedural beresolusi lebih tinggi dengan lapisan permukaan dan sisi tanah.
+- Material menyesuaikan tema: rumput/tanah untuk Green Valley, es untuk Frozen World, dan batu/lava untuk Lava World.
+- Koin memiliki tepian, bidang pantul, kilau, gerakan mengambang, dan rotasi.
+- Sprite terrain digunakan ulang melalui cache agar tidak membuat tekstur baru untuk setiap platform.
+
+Arah visual saat ini adalah 2D ilustratif yang lebih berdimensi, bukan fotorealisme 3D. Karakter utama dan sebagian dekorasi masih memakai sprite prosedural sederhana. Hasil akhir tetap perlu diuji di Unity Editor dan perangkat Android untuk menilai kualitas visual, performa, serta kecocokan collider.
