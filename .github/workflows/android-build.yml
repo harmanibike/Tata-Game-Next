@@ -29,7 +29,6 @@ jobs:
           buildName: TataGame
           buildMethod: TataGame.Editor.TataGameProjectSetup.BuildAndroidPlayer
           buildsPath: build
-          androidAppBundle: false
           allowDirtyBuild: true
 
       - name: Upload APK
