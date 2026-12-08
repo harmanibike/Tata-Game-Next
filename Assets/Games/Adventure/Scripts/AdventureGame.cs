@@ -14,6 +14,8 @@ namespace TataGame.Games.Adventure
         private Text hud;
         private int coins;
         private int lives = 3;
+        private Vector3 checkpointPosition = new Vector3(-3, -.9f, 0);
+        private bool checkpointReached;
         private bool finished;
         private float horizontal;
         private float touchAxis;
@@ -34,7 +36,7 @@ namespace TataGame.Games.Adventure
             if (finished) return;
             var keyboardAxis = Input.GetAxisRaw("Horizontal");
             horizontal = Mathf.Abs(keyboardAxis) > .01f ? keyboardAxis : touchAxis;
-            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetButtonDown("Jump")) jumpQueued = true;
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) jumpQueued = true;
             if (player.position.y < -8f) ResetPlayer();
             UpdateCamera();
         }
@@ -81,6 +83,7 @@ namespace TataGame.Games.Adventure
             for (int i = 0; i < 3; i++) CreateCoin(new Vector2(26 + i * 1.6f, 1.15f));
             CreateEnemy(new Vector2(3, -1.25f), 2.0f);
             CreateEnemy(new Vector2(28, .95f), 2.5f);
+            CreateCheckpoint(new Vector2(19, 3.25f));
             CreateGoal(new Vector2(40, -.25f));
         }
 
@@ -138,6 +141,25 @@ namespace TataGame.Games.Adventure
             obj.AddComponent<FinishTrigger>().game = this;
         }
 
+        private void CreateCheckpoint(Vector2 position)
+        {
+            var obj = new GameObject("Checkpoint");
+            obj.transform.position = position;
+            obj.transform.localScale = new Vector3(.35f, 1.6f, 1);
+            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(new Color(.15f, .85f, .95f));
+            var collider = obj.AddComponent<BoxCollider2D>();
+            collider.isTrigger = true;
+            obj.AddComponent<CheckpointTrigger>().game = this;
+        }
+
+        internal void ReachCheckpoint()
+        {
+            if (player == null) return;
+            checkpointPosition = new Vector3(player.position.x, player.position.y + .15f, 0);
+            checkpointReached = true;
+            UpdateHud();
+        }
+
         private void CreateEnemy(Vector2 position, float patrolDistance)
         {
             var obj = new GameObject("Patrol Enemy");
@@ -181,7 +203,14 @@ namespace TataGame.Games.Adventure
         internal void Finish()
         {
             finished = true;
-            hud.text = "LEVEL COMPLETE!   COINS: " + coins + "     TAP RESTART";
+            int best = PlayerPrefs.GetInt("TataGame.Adventure.BestCoins", 0);
+            if (coins > best)
+            {
+                best = coins;
+                PlayerPrefs.SetInt("TataGame.Adventure.BestCoins", best);
+                PlayerPrefs.Save();
+            }
+            hud.text = "LEVEL COMPLETE!   COINS: " + coins + "   BEST: " + best + "     TAP RESTART";
             CreateRestartButton(hud.GetComponentInParent<Canvas>().transform);
         }
 
@@ -253,9 +282,9 @@ namespace TataGame.Games.Adventure
             return text;
         }
 
-        private void UpdateHud(){ if(hud!=null) hud.text="COINS  "+coins+"     LIVES  "+lives+"     SUPER PIXEL ADVENTURE"; }
+        private void UpdateHud(){ if(hud!=null) hud.text="COINS  "+coins+"     LIVES  "+lives+"     "+(checkpointReached ? "CHECKPOINT SAVED" : "SUPER PIXEL ADVENTURE"); }
         private void UpdateCamera(){ if(gameCamera!=null && player!=null){var target=new Vector3(player.position.x+3,2,-10);gameCamera.transform.position=Vector3.Lerp(gameCamera.transform.position,target,Time.deltaTime*4f);} }
-        private void ResetPlayer(){player.position=new Vector3(-3,-.9f,0);playerBody.velocity=Vector2.zero;}
+        private void ResetPlayer(){player.position=checkpointPosition;playerBody.velocity=Vector2.zero;grounded=false;horizontal=0;touchAxis=0;}
 
         private Sprite MakeSprite(Color color)
         {
@@ -299,6 +328,20 @@ namespace TataGame.Games.Adventure
         private void OnTriggerEnter2D(Collider2D other)
         {
             if (other.GetComponent<Rigidbody2D>() != null) game.HitEnemy();
+        }
+    }
+
+    public sealed class CheckpointTrigger : MonoBehaviour
+    {
+        public AdventureGame game;
+        private bool activated;
+        private void OnTriggerEnter2D(Collider2D other)
+        {
+            if (activated || other.GetComponent<Rigidbody2D>() == null) return;
+            activated = true;
+            game.ReachCheckpoint();
+            var sprite = GetComponent<SpriteRenderer>();
+            if (sprite != null) sprite.color = new Color(.2f, 1f, .45f);
         }
     }
 
