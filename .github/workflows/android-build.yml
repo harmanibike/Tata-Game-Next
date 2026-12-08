@@ -27,6 +27,7 @@ jobs:
         with:
           targetPlatform: Android
           buildName: TataGame
+          buildMethod: TataGame.Editor.TataGameProjectSetup.BuildAndroidPlayer
           buildsPath: build
           androidAppBundle: false
           allowDirtyBuild: true
@@ -35,6 +36,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TataGame-Android
-          path: build/Android/*.apk
+          path: build/Android/TataGame.apk
           if-no-files-found: error
           retention-days: 14
