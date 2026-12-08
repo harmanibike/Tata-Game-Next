@@ -1,3 +1,8 @@
-# Super Pixel Adventure
+# Super Pixel Adventure — playable prototype
 
-First planned playable module: a compact 2D platform adventure. Keep gameplay, prefabs, art and audio inside this folder. Scene name target: `Game_Adventure`.
+A first self-contained 2D platform level is generated at runtime by `AdventureGame`. It includes a side-follow camera, platforms, coin pickups, a finish marker, keyboard movement/jump and on-screen touch controls.
+
+## Create the scene
+Open the project in Unity 6 LTS, wait for scripts to compile, then select **Tata Game > Setup > Create Adventure Scene**. This generates `Assets/Scenes/Game_Adventure.unity` and adds it to Build Settings (with the launcher scene).
+
+This is an early prototype. Character art/animation, enemy AI, sound, multiple levels, persistent rewards and Bluetooth gamepad mapping are still planned. Test and fix any Unity compile/runtime issues before distributing an APK.
