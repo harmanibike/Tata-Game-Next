@@ -79,7 +79,7 @@ namespace TataGame.Games.Adventure
             for (int i = 0; i < 5; i++) CreateCoin(new Vector2(4 + i * 2, -.65f));
             for (int i = 0; i < 3; i++) CreateCoin(new Vector2(10 + i * 2, 1.15f));
             for (int i = 0; i < 3; i++) CreateCoin(new Vector2(26 + i * 1.6f, 1.15f));
-            CreateEnemy(new Vector2(10, -1.25f), 2.0f);
+            CreateEnemy(new Vector2(3, -1.25f), 2.0f);
             CreateEnemy(new Vector2(28, .95f), 2.5f);
             CreateGoal(new Vector2(40, -.25f));
         }
