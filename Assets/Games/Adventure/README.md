@@ -65,3 +65,13 @@ Catatan: ini peningkatan visual prototipe, belum hasil final. Perlu pemeriksaan 
 - Sprite terrain digunakan ulang melalui cache agar tidak membuat tekstur baru untuk setiap platform.
 
 Arah visual saat ini adalah 2D ilustratif yang lebih berdimensi, bukan fotorealisme 3D. Karakter utama dan sebagian dekorasi masih memakai sprite prosedural sederhana. Hasil akhir tetap perlu diuji di Unity Editor dan perangkat Android untuk menilai kualitas visual, performa, serta kecocokan collider.
+
+
+## Detail karakter musuh dan vegetasi
+
+- Musuh patroli kini memakai sprite prosedural ber-outline, gradasi warna, mata, dan highlight, ditambah animasi gerak ringan.
+- Pohon Green Valley memakai lapisan tajuk, highlight daun, bayangan, dan tekstur batang.
+- Pohon Frozen World memiliki beberapa lapisan dahan es dan salju.
+- Sprite vegetasi dan musuh dibuat sekali lalu digunakan ulang agar mengurangi pembuatan tekstur berulang.
+
+Catatan: gaya visual masih berupa ilustrasi 2D prosedural. Untuk kualitas mendekati game komersial, tahap berikutnya perlu mengganti sprite pemain, musuh, dan latar dengan aset ilustrasi final yang konsisten, lalu menguji hasilnya di Unity Editor dan Android.
