@@ -13,6 +13,7 @@ namespace TataGame.Games.Adventure
         private SpriteRenderer playerSprite;
         private Sprite[] playerFrames;
         private float animationClock;
+        private readonly List<ParallaxLayer> parallaxLayers = new List<ParallaxLayer>();
         private Camera gameCamera;
         private Text hud;
         private int coins;
@@ -77,6 +78,7 @@ namespace TataGame.Games.Adventure
             gameCamera.orthographicSize = 6.2f;
             gameCamera.backgroundColor = new Color(.43f, .72f, .94f);
             gameCamera.transform.position = new Vector3(0, 2, -10);
+            BuildScenery();
 
             Color ground = currentLevel == 2 ? new Color(.24f,.48f,.68f) : currentLevel == 3 ? new Color(.48f,.25f,.20f) : new Color(.22f,.58f,.30f);
             Color platform = currentLevel == 2 ? new Color(.35f,.72f,.86f) : currentLevel == 3 ? new Color(.85f,.38f,.18f) : new Color(.25f,.62f,.34f);
@@ -343,7 +345,150 @@ namespace TataGame.Games.Adventure
         }
 
         private void UpdateHud(){ if(hud!=null) hud.text="LEVEL "+currentLevel+"     COINS  "+coins+"     LIVES  "+lives+"     "+(checkpointReached ? "CHECKPOINT SAVED" : "SUPER PIXEL ADVENTURE"); }
-        private void UpdateCamera(){ if(gameCamera!=null && player!=null){var target=new Vector3(player.position.x+3,2,-10);gameCamera.transform.position=Vector3.Lerp(gameCamera.transform.position,target,Time.deltaTime*4f);} }
+        private void UpdateCamera()
+        {
+            if (gameCamera == null || player == null) return;
+            var target = new Vector3(player.position.x + 3, 2, -10);
+            gameCamera.transform.position = Vector3.Lerp(gameCamera.transform.position, target, Time.deltaTime * 4f);
+            for (int i = 0; i < parallaxLayers.Count; i++)
+                parallaxLayers[i].UpdatePosition(gameCamera.transform.position.x);
+        }
+
+        private void BuildScenery()
+        {
+            Color far = currentLevel == 2 ? new Color(.48f,.70f,.82f) : currentLevel == 3 ? new Color(.35f,.22f,.32f) : new Color(.48f,.78f,.92f);
+            Color near = currentLevel == 2 ? new Color(.35f,.58f,.72f) : currentLevel == 3 ? new Color(.55f,.22f,.16f) : new Color(.30f,.66f,.48f);
+            Color foliage = currentLevel == 2 ? new Color(.65f,.88f,.94f) : currentLevel == 3 ? new Color(.28f,.13f,.12f) : new Color(.12f,.43f,.25f);
+            CreateParallaxShape("Far Mountains", new Vector2(20, -1.0f), new Vector2(100, 7), far, 0.18f, ShapeKind.Mountains);
+            CreateParallaxShape("Rolling Hills", new Vector2(20, -2.0f), new Vector2(100, 5), near, 0.38f, ShapeKind.Hills);
+
+            if (currentLevel == 1)
+            {
+                CreateCircle("Sun", new Vector2(8, 7.2f), new Vector2(2.2f,2.2f), new Color(1f,.88f,.42f), -7);
+                for (int i = 0; i < 9; i++)
+                {
+                    float x = -4 + i * 7.2f;
+                    CreateCloud(new Vector2(x, 5.8f + (i % 3) * .65f));
+                }
+                for (int i = 0; i < 14; i++)
+                {
+                    float x = -5 + i * 4.4f;
+                    CreateTree(x, -1.65f, foliage);
+                }
+            }
+            else if (currentLevel == 2)
+            {
+                CreateCircle("Pale Sun", new Vector2(8, 7.2f), new Vector2(1.8f,1.8f), new Color(.85f,.96f,1f), -7);
+                for (int i = 0; i < 8; i++) CreateCloud(new Vector2(-3 + i * 8, 6.2f));
+                for (int i = 0; i < 12; i++) CreateIcePine(-4 + i * 5f, -1.7f);
+            }
+            else
+            {
+                CreateCircle("Distant Glow", new Vector2(9, 6.8f), new Vector2(2.8f,2.8f), new Color(1f,.42f,.12f), -7);
+                for (int i = 0; i < 13; i++) CreateRockSpire(-4 + i * 4.6f, -1.7f, foliage);
+            }
+        }
+
+        private enum ShapeKind { Circle, Mountains, Hills }
+
+        private void CreateParallaxShape(string name, Vector2 position, Vector2 size, Color color, float factor, ShapeKind shape)
+        {
+            var obj = new GameObject(name);
+            obj.transform.position = new Vector3(position.x, position.y, 5);
+            obj.transform.localScale = new Vector3(size.x, size.y, 1);
+            var renderer = obj.AddComponent<SpriteRenderer>();
+            renderer.sprite = MakeShapeSprite(shape, color);
+            renderer.sortingOrder = -20;
+            var layer = obj.AddComponent<ParallaxLayer>();
+            layer.originX = position.x;
+            layer.factor = factor;
+            parallaxLayers.Add(layer);
+        }
+
+        private void CreateCircle(string name, Vector2 position, Vector2 size, Color color, int order)
+        {
+            var obj = new GameObject(name);
+            obj.transform.position = new Vector3(position.x, position.y, 4);
+            obj.transform.localScale = new Vector3(size.x, size.y, 1);
+            var renderer = obj.AddComponent<SpriteRenderer>();
+            renderer.sprite = MakeShapeSprite(ShapeKind.Circle, color);
+            renderer.sortingOrder = order;
+        }
+
+        private void CreateCloud(Vector2 position)
+        {
+            Color cloud = currentLevel == 2 ? new Color(.88f,.96f,1f,.9f) : new Color(1f,1f,1f,.88f);
+            CreateCircle("Cloud", position, new Vector2(2.4f,.75f), cloud, -5);
+            CreateCircle("Cloud Puff", position + new Vector2(-.55f,.22f), new Vector2(1.05f,.85f), cloud, -5);
+            CreateCircle("Cloud Puff", position + new Vector2(.45f,.25f), new Vector2(1.2f,.95f), cloud, -5);
+        }
+
+        private void CreateTree(float x, float y, Color leaves)
+        {
+            CreateDecorRect("Tree Trunk", new Vector2(x,y+.65f), new Vector2(.32f,1.5f), new Color(.38f,.22f,.12f), -2);
+            CreateCircle("Tree Crown", new Vector2(x,y+1.8f), new Vector2(1.8f,1.8f), leaves, -2);
+            CreateCircle("Tree Crown", new Vector2(x-.55f,y+1.35f), new Vector2(1.15f,1.25f), leaves, -2);
+        }
+
+        private void CreateIcePine(float x, float y)
+        {
+            CreateDecorRect("Ice Pine Trunk", new Vector2(x,y+.65f), new Vector2(.22f,1.5f), new Color(.35f,.45f,.55f), -2);
+            CreateTriangle("Ice Pine", new Vector2(x,y+1.65f), new Vector2(1.65f,2.5f), new Color(.76f,.93f,1f), -2);
+        }
+
+        private void CreateRockSpire(float x, float y, Color color)
+        {
+            CreateTriangle("Lava Rock", new Vector2(x,y+1.1f), new Vector2(1.6f,2.7f), color, -2);
+            CreateCircle("Lava Ember", new Vector2(x+.25f,y+2.1f), new Vector2(.25f,.25f), new Color(1f,.62f,.12f), -1);
+        }
+
+        private void CreateDecorRect(string name, Vector2 position, Vector2 size, Color color, int order)
+        {
+            var obj = new GameObject(name);
+            obj.transform.position = new Vector3(position.x,position.y,3);
+            obj.transform.localScale = new Vector3(size.x,size.y,1);
+            var renderer = obj.AddComponent<SpriteRenderer>();
+            renderer.sprite = MakeSprite(color);
+            renderer.sortingOrder = order;
+        }
+
+        private void CreateTriangle(string name, Vector2 position, Vector2 size, Color color, int order)
+        {
+            var obj = new GameObject(name);
+            obj.transform.position = new Vector3(position.x,position.y,3);
+            obj.transform.localScale = new Vector3(size.x,size.y,1);
+            var renderer = obj.AddComponent<SpriteRenderer>();
+            renderer.sprite = MakeShapeSprite(ShapeKind.Mountains,color);
+            renderer.sortingOrder = order;
+        }
+
+        private Sprite MakeShapeSprite(ShapeKind shape, Color color)
+        {
+            const int side = 64;
+            var texture = new Texture2D(side,side,TextureFormat.RGBA32,false);
+            var pixels = new Color[side*side];
+            for (int y=0;y<side;y++)
+            for (int x=0;x<side;x++)
+            {
+                bool inside = false;
+                float nx = (x + .5f) / side;
+                float ny = (y + .5f) / side;
+                if (shape == ShapeKind.Circle)
+                {
+                    float dx = (nx-.5f)*2f, dy = (ny-.5f)*2f;
+                    inside = dx*dx + dy*dy <= 1f;
+                }
+                else if (shape == ShapeKind.Mountains)
+                    inside = ny <= 1f - Mathf.Abs(nx-.5f)*1.9f;
+                else
+                    inside = ny <= .72f + .18f*Mathf.Sin(nx*10f);
+                pixels[y*side+x] = inside ? color : new Color(0,0,0,0);
+            }
+            texture.SetPixels(pixels);
+            texture.filterMode = FilterMode.Point;
+            texture.Apply();
+            return Sprite.Create(texture,new Rect(0,0,side,side),new Vector2(.5f,.5f),64);
+        }
         private void ResetPlayer(){player.position=checkpointPosition;playerBody.velocity=Vector2.zero;grounded=false;horizontal=0;touchAxis=0;}
 
         private Sprite MakeSprite(Color color)
@@ -436,6 +581,18 @@ namespace TataGame.Games.Adventure
         }
 
         public void SetGrounded(bool value){grounded=value;}
+    }
+
+    public sealed class ParallaxLayer : MonoBehaviour
+    {
+        public float originX;
+        public float factor = .3f;
+        public void UpdatePosition(float cameraX)
+        {
+            var p = transform.position;
+            p.x = originX + cameraX * factor;
+            transform.position = p;
+        }
     }
 
     public sealed class CoinPickup : MonoBehaviour
