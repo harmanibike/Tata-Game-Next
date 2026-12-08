@@ -13,6 +13,7 @@ namespace TataGame.Games.Adventure
         private Camera gameCamera;
         private Text hud;
         private int coins;
+        private int lives = 3;
         private bool finished;
         private float horizontal;
         private float touchAxis;
@@ -78,6 +79,8 @@ namespace TataGame.Games.Adventure
             for (int i = 0; i < 5; i++) CreateCoin(new Vector2(4 + i * 2, -.65f));
             for (int i = 0; i < 3; i++) CreateCoin(new Vector2(10 + i * 2, 1.15f));
             for (int i = 0; i < 3; i++) CreateCoin(new Vector2(26 + i * 1.6f, 1.15f));
+            CreateEnemy(new Vector2(10, -1.25f), 2.0f);
+            CreateEnemy(new Vector2(28, .95f), 2.5f);
             CreateGoal(new Vector2(40, -.25f));
         }
 
@@ -135,6 +138,38 @@ namespace TataGame.Games.Adventure
             obj.AddComponent<FinishTrigger>().game = this;
         }
 
+        private void CreateEnemy(Vector2 position, float patrolDistance)
+        {
+            var obj = new GameObject("Patrol Enemy");
+            obj.transform.position = position;
+            obj.transform.localScale = new Vector3(.9f, .9f, 1);
+            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(new Color(.78f, .16f, .20f));
+            var body = obj.AddComponent<Rigidbody2D>();
+            body.bodyType = RigidbodyType2D.Kinematic;
+            var collider = obj.AddComponent<BoxCollider2D>();
+            collider.isTrigger = true;
+            var patrol = obj.AddComponent<EnemyPatrol>();
+            patrol.origin = position;
+            patrol.distance = patrolDistance;
+            patrol.speed = 1.7f;
+            patrol.game = this;
+        }
+
+        internal void HitEnemy()
+        {
+            if (finished) return;
+            lives--;
+            if (lives <= 0)
+            {
+                finished = true;
+                hud.text = "GAME OVER   COINS: " + coins;
+                CreateRestartButton(hud.GetComponentInParent<Canvas>().transform);
+                return;
+            }
+            ResetPlayer();
+            UpdateHud();
+        }
+
         internal void CollectCoin(GameObject coin)
         {
             if (coin == null) return;
@@ -158,7 +193,7 @@ namespace TataGame.Games.Adventure
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920,1080);
-            hud = MakeText(canvasObject.transform, "COINS  0     SUPER PIXEL ADVENTURE", 28, TextAnchor.UpperLeft);
+            hud = MakeText(canvasObject.transform, "COINS  0     LIVES  3     SUPER PIXEL ADVENTURE", 28, TextAnchor.UpperLeft);
             hud.rectTransform.anchorMin = new Vector2(0,1);
             hud.rectTransform.anchorMax = new Vector2(1,1);
             hud.rectTransform.pivot = new Vector2(.5f,1);
@@ -218,7 +253,7 @@ namespace TataGame.Games.Adventure
             return text;
         }
 
-        private void UpdateHud(){ if(hud!=null) hud.text="COINS  "+coins+"     SUPER PIXEL ADVENTURE"; }
+        private void UpdateHud(){ if(hud!=null) hud.text="COINS  "+coins+"     LIVES  "+lives+"     SUPER PIXEL ADVENTURE"; }
         private void UpdateCamera(){ if(gameCamera!=null && player!=null){var target=new Vector3(player.position.x+3,2,-10);gameCamera.transform.position=Vector3.Lerp(gameCamera.transform.position,target,Time.deltaTime*4f);} }
         private void ResetPlayer(){player.position=new Vector3(-3,-.9f,0);playerBody.velocity=Vector2.zero;}
 
@@ -243,6 +278,28 @@ namespace TataGame.Games.Adventure
     {
         public AdventureGame game;
         private void OnTriggerEnter2D(Collider2D other){if(other.GetComponent<Rigidbody2D>()!=null)game.Finish();}
+    }
+
+    public sealed class EnemyPatrol : MonoBehaviour
+    {
+        public AdventureGame game;
+        public Vector2 origin;
+        public float distance = 2f;
+        public float speed = 1.5f;
+        private int direction = 1;
+        private void Update()
+        {
+            if (game == null) return;
+            var p = transform.position;
+            p.x += direction * speed * Time.deltaTime;
+            if (p.x > origin.x + distance) { p.x = origin.x + distance; direction = -1; }
+            if (p.x < origin.x - distance) { p.x = origin.x - distance; direction = 1; }
+            transform.position = p;
+        }
+        private void OnTriggerEnter2D(Collider2D other)
+        {
+            if (other.GetComponent<Rigidbody2D>() != null) game.HitEnemy();
+        }
     }
 
     public sealed class GroundCheck : MonoBehaviour
