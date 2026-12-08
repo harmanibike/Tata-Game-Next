@@ -15,6 +15,7 @@ namespace TataGame.Games.Adventure
         private int coins;
         private bool finished;
         private float horizontal;
+        private float touchAxis;
         private bool jumpQueued;
         private bool grounded;
         private float moveSpeed = 6.2f;
@@ -30,7 +31,8 @@ namespace TataGame.Games.Adventure
         private void Update()
         {
             if (finished) return;
-            horizontal = Input.GetAxisRaw("Horizontal");
+            var keyboardAxis = Input.GetAxisRaw("Horizontal");
+            horizontal = Mathf.Abs(keyboardAxis) > .01f ? keyboardAxis : touchAxis;
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetButtonDown("Jump")) jumpQueued = true;
             if (player.position.y < -8f) ResetPlayer();
             UpdateCamera();
@@ -50,7 +52,7 @@ namespace TataGame.Games.Adventure
             jumpQueued = false;
         }
 
-        public void SetMove(float value) { horizontal = value; }
+        public void SetMove(float value) { touchAxis = value; horizontal = value; }
         public void RequestJump() { jumpQueued = true; }
 
         private void BuildWorld()
@@ -145,8 +147,7 @@ namespace TataGame.Games.Adventure
         {
             finished = true;
             hud.text = "LEVEL COMPLETE!   COINS: " + coins + "     TAP RESTART";
-            var button = hud.GetComponentInParent<Canvas>().gameObject.AddComponent<Button>();
-            button.onClick.AddListener(() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+            CreateRestartButton(hud.GetComponentInParent<Canvas>().transform);
         }
 
         private void BuildHud()
@@ -166,6 +167,18 @@ namespace TataGame.Games.Adventure
             CreateTouchButton(canvasObject.transform,"◀",new Vector2(90,90),new Vector2(90,90),-1);
             CreateTouchButton(canvasObject.transform,"▶",new Vector2(205,90),new Vector2(90,90),1);
             CreateTouchButton(canvasObject.transform,"JUMP",new Vector2(-130,90),new Vector2(180,100),2);
+        }
+
+        private void CreateRestartButton(Transform parent)
+        {
+            var go = new GameObject("RestartButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rect = go.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(.5f,.5f); rect.anchorMax = new Vector2(.5f,.5f); rect.sizeDelta = new Vector2(340,100);
+            go.GetComponent<Image>().color = new Color(.05f,.12f,.22f,.95f);
+            var label = MakeText(go.transform,"PLAY AGAIN",30,TextAnchor.MiddleCenter);
+            label.rectTransform.anchorMin=Vector2.zero; label.rectTransform.anchorMax=Vector2.one; label.rectTransform.offsetMin=Vector2.zero; label.rectTransform.offsetMax=Vector2.zero;
+            go.GetComponent<Button>().onClick.AddListener(()=>SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
         }
 
         private void CreateTouchButton(Transform parent,string label,Vector2 position,Vector2 size,int action)
