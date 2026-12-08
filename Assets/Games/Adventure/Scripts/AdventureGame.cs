@@ -10,6 +10,9 @@ namespace TataGame.Games.Adventure
     {
         private Rigidbody2D playerBody;
         private Transform player;
+        private SpriteRenderer playerSprite;
+        private Sprite[] playerFrames;
+        private float animationClock;
         private Camera gameCamera;
         private Text hud;
         private int coins;
@@ -40,6 +43,7 @@ namespace TataGame.Games.Adventure
             horizontal = Mathf.Abs(keyboardAxis) > .01f ? keyboardAxis : touchAxis;
             if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) jumpQueued = true;
             if (player.position.y < -8f) ResetPlayer();
+            UpdatePlayerAnimation();
             UpdateCamera();
         }
 
@@ -127,8 +131,9 @@ namespace TataGame.Games.Adventure
             var obj = new GameObject("Player");
             obj.transform.position = new Vector3(-3, -.9f, 0);
             obj.transform.localScale = new Vector3(.8f, 1.15f, 1);
-            var sprite = obj.AddComponent<SpriteRenderer>();
-            sprite.sprite = MakeSprite(new Color(.12f,.25f,.78f));
+            playerSprite = obj.AddComponent<SpriteRenderer>();
+            playerFrames = new Sprite[] { MakePlayerSprite(0), MakePlayerSprite(1), MakePlayerSprite(2), MakePlayerSprite(3) };
+            playerSprite.sprite = playerFrames[0];
             playerBody = obj.AddComponent<Rigidbody2D>();
             playerBody.freezeRotation = true;
             playerBody.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
@@ -347,6 +352,87 @@ namespace TataGame.Games.Adventure
             for(int i=0;i<pixels.Length;i++) pixels[i]=color;
             texture.SetPixels(pixels);texture.Apply();texture.filterMode=FilterMode.Point;
             return Sprite.Create(texture,new Rect(0,0,16,16),new Vector2(.5f,.5f),16);
+        }
+
+        private Sprite MakePlayerSprite(int frame)
+        {
+            const int width = 16, height = 20;
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            var pixels = new Color[width * height];
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color(0, 0, 0, 0);
+            Color outline = new Color(.12f, .09f, .12f);
+            Color skin = new Color(1f, .69f, .43f);
+            Color hair = new Color(.22f, .12f, .08f);
+            Color shirt = new Color(.12f, .38f, .92f);
+            Color shirtLight = new Color(.35f, .65f, 1f);
+            Color pants = new Color(.16f, .20f, .32f);
+            Color shoes = new Color(.92f, .28f, .12f);
+
+            System.Action<int,int,int,int,Color> rect = (x0,y0,x1,y1,color) =>
+            {
+                for (int y = y0; y <= y1; y++)
+                    for (int x = x0; x <= x1; x++)
+                        if (x >= 0 && x < width && y >= 0 && y < height)
+                            pixels[y * width + x] = color;
+            };
+
+            // Head, hair and face.
+            rect(4,13,11,18,outline);
+            rect(5,13,10,17,skin);
+            rect(4,16,11,18,hair);
+            rect(5,15,10,17,skin);
+            rect(6,14,6,14,outline);
+            rect(9,14,9,14,outline);
+            rect(7,13,8,13,new Color(.75f,.25f,.22f));
+
+            // Body and arms.
+            rect(3,7,12,13,outline);
+            rect(4,8,11,12,shirt);
+            rect(5,10,10,12,shirtLight);
+            rect(2,8,3,12,skin);
+            rect(12,8,13,12,skin);
+            rect(2,7,3,8,outline);
+            rect(12,7,13,8,outline);
+
+            // Animated legs: alternate foot positions while running.
+            int leftFoot = frame == 1 ? 1 : frame == 2 ? 3 : 2;
+            int rightFoot = frame == 1 ? 3 : frame == 2 ? 1 : 2;
+            if (frame == 3) { leftFoot = 3; rightFoot = 3; }
+            rect(4,3,7,7,outline);
+            rect(8,3,11,7,outline);
+            rect(5,4,6,7,pants);
+            rect(9,4,10,7,pants);
+            rect(4-leftFoot/2,1,7-leftFoot/2,3,shoes);
+            rect(8+rightFoot/2,1,11+rightFoot/2,3,shoes);
+            if (frame == 0) { rect(4,1,7,2,shoes); rect(8,1,11,2,shoes); }
+            if (frame == 3) { rect(3,2,6,3,shoes); rect(10,2,13,3,shoes); }
+
+            texture.SetPixels(pixels);
+            texture.filterMode = FilterMode.Point;
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0,0,width,height), new Vector2(.5f,.12f), 16);
+        }
+
+        private void UpdatePlayerAnimation()
+        {
+            if (playerSprite == null || playerFrames == null) return;
+            if (horizontal < -.01f) playerSprite.flipX = true;
+            else if (horizontal > .01f) playerSprite.flipX = false;
+
+            int frame;
+            if (!grounded || (playerBody != null && Mathf.Abs(playerBody.velocity.y) > .8f))
+                frame = 3;
+            else if (Mathf.Abs(horizontal) > .08f)
+            {
+                animationClock += Time.deltaTime * 10f;
+                frame = (Mathf.FloorToInt(animationClock) % 2) + 1;
+            }
+            else
+            {
+                animationClock = 0;
+                frame = 0;
+            }
+            playerSprite.sprite = playerFrames[frame];
         }
 
         public void SetGrounded(bool value){grounded=value;}
