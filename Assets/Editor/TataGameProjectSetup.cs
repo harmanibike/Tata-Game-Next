@@ -2,6 +2,7 @@ using System.IO;
 using TataGame.Launcher;
 using TataGame.Games.Adventure;
 using UnityEditor;
+using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -11,6 +12,37 @@ namespace TataGame.Editor
 {
     public static class TataGameProjectSetup
     {
+        public static void BuildAndroidPlayer()
+        {
+            CreateLauncherScene();
+            CreateAdventureScene();
+
+            PlayerSettings.companyName = "HarmaniBike";
+            PlayerSettings.productName = "Tata Game";
+            PlayerSettings.applicationIdentifier = "com.harmanibike.tatagame";
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
+            PlayerSettings.Android.targetSdkVersion = AndroidSdkVersions.AndroidApiLevelAuto;
+
+            var enabledScenes = System.Array.FindAll(EditorBuildSettings.scenes, scene => scene.enabled);
+            if (enabledScenes.Length == 0)
+                throw new System.Exception("No enabled scenes found for Tata Game.");
+
+            var outputDirectory = "build/Android";
+            Directory.CreateDirectory(outputDirectory);
+            var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = System.Array.ConvertAll(enabledScenes, scene => scene.path),
+                locationPathName = Path.Combine(outputDirectory, "TataGame.apk"),
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            });
+
+            if (report.summary.result != UnityEditor.Build.Reporting.BuildResult.Succeeded)
+                throw new System.Exception("Tata Game Android build failed: " + report.summary.result);
+            Debug.Log("Tata Game APK created: " + report.summary.outputPath);
+        }
+
         [MenuItem("Tata Game/Setup/Create Launcher Scene")]
         public static void CreateLauncherScene()
         {
