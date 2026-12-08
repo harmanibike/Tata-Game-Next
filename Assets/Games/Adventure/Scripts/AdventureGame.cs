@@ -14,6 +14,8 @@ namespace TataGame.Games.Adventure
         private Sprite[] playerFrames;
         private float animationClock;
         private readonly List<ParallaxLayer> parallaxLayers = new List<ParallaxLayer>();
+        private readonly Dictionary<int, Sprite> terrainSpriteCache = new Dictionary<int, Sprite>();
+        private Sprite detailedCoinSprite;
         private Camera gameCamera;
         private Text hud;
         private int coins;
@@ -157,19 +159,103 @@ namespace TataGame.Games.Adventure
             var obj = new GameObject(name);
             obj.transform.position = position;
             obj.transform.localScale = size;
-            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(color);
-            obj.AddComponent<BoxCollider2D>();
+            var renderer = obj.AddComponent<SpriteRenderer>();
+            renderer.sprite = GetTerrainSprite(color);
+            renderer.sortingOrder = 1;
+            var collider = obj.AddComponent<BoxCollider2D>();
+            collider.size = Vector2.one;
+            collider.sharedMaterial = new PhysicsMaterial2D { friction = .85f, bounciness = 0f };
+        }
+
+        private Sprite GetTerrainSprite(Color color)
+        {
+            int key = color.GetHashCode();
+            Sprite cached;
+            if (terrainSpriteCache.TryGetValue(key, out cached)) return cached;
+
+            const int width = 128, height = 64;
+            var texture = new Texture2D(width,height,TextureFormat.RGBA32,false);
+            var pixels = new Color[width*height];
+            bool ice = currentLevel == 2;
+            bool lava = currentLevel == 3;
+            Color top = ice ? new Color(.78f,.96f,1f) : lava ? new Color(1f,.48f,.16f) : new Color(.35f,.78f,.30f);
+            Color edge = ice ? new Color(.22f,.48f,.67f) : lava ? new Color(.35f,.12f,.10f) : new Color(.22f,.12f,.07f);
+            Color mid = ice ? color : lava ? new Color(.43f,.19f,.14f) : new Color(.43f,.25f,.13f);
+            for (int y=0;y<height;y++)
+            for (int x=0;x<width;x++)
+            {
+                float n = Mathf.Sin(x*.31f + y*.17f)*.035f + Mathf.Sin(x*.09f-y*.23f)*.025f;
+                Color value;
+                if (y >= 54)
+                {
+                    float shade = .92f + n;
+                    value = top * shade;
+                }
+                else if (y >= 48)
+                {
+                    float t = (y-48)/6f;
+                    value = Color.Lerp(mid,top,t);
+                }
+                else
+                {
+                    float t = y/48f;
+                    value = Color.Lerp(edge,mid,t*.72f) * (1f+n);
+                    if (y < 5 && (x%19 < 3)) value = Color.Lerp(value,Color.black,.22f);
+                    if (y > 12 && y < 44 && ((x*7+y*13)%97 < 4))
+                        value = Color.Lerp(value, ice ? Color.white : lava ? new Color(.9f,.42f,.22f) : new Color(.65f,.43f,.23f), .45f);
+                }
+                if (ice && y > 51 && (x%23 < 2)) value = Color.white;
+                if (lava && y > 49 && (x%29 < 3)) value = new Color(1f,.82f,.32f);
+                pixels[y*width+x] = value;
+            }
+            texture.SetPixels(pixels);
+            texture.filterMode = FilterMode.Bilinear;
+            texture.Apply();
+            cached = Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(.5f,.5f),64);
+            terrainSpriteCache[key] = cached;
+            return cached;
         }
 
         private void CreateCoin(Vector2 position)
         {
             var obj = new GameObject("Coin");
             obj.transform.position = position;
-            obj.transform.localScale = Vector3.one * .48f;
-            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(new Color(1f,.78f,.12f));
+            obj.transform.localScale = Vector3.one * .62f;
+            var renderer = obj.AddComponent<SpriteRenderer>();
+            if (detailedCoinSprite == null) detailedCoinSprite = MakeCoinSprite();
+            renderer.sprite = detailedCoinSprite;
+            renderer.sortingOrder = 5;
             var collider = obj.AddComponent<CircleCollider2D>();
             collider.isTrigger = true;
+            collider.radius = .42f;
             obj.AddComponent<CoinPickup>().game = this;
+            obj.AddComponent<CoinFloat>();
+        }
+
+        private Sprite MakeCoinSprite()
+        {
+            const int side = 48;
+            var texture = new Texture2D(side,side,TextureFormat.RGBA32,false);
+            var pixels = new Color[side*side];
+            Color gold = new Color(1f,.67f,.08f);
+            Color bright = new Color(1f,.91f,.42f);
+            Color dark = new Color(.58f,.29f,.025f);
+            for (int y=0;y<side;y++)
+            for (int x=0;x<side;x++)
+            {
+                float dx=(x-23.5f)/20f, dy=(y-23.5f)/22f;
+                float d=dx*dx+dy*dy;
+                Color col = new Color(0,0,0,0);
+                if (d <= 1f) col = d > .78f ? dark : gold;
+                if (d <= .66f && d >= .52f) col = bright;
+                if (d < .42f) col = Color.Lerp(gold,bright,.35f);
+                if (x>=13 && x<=17 && y>=27 && y<=35 && d<.8f) col = new Color(1f,.98f,.72f);
+                pixels[y*side+x]=col;
+            }
+            texture.SetPixels(pixels);
+            texture.filterMode=FilterMode.Bilinear;
+            texture.Apply();
+            return Sprite.Create(texture,new Rect(0,0,side,side),new Vector2(.5f,.5f),48);
         }
 
         private void CreateGoal(Vector2 position)
@@ -592,6 +678,24 @@ namespace TataGame.Games.Adventure
             var p = transform.position;
             p.x = originX + cameraX * factor;
             transform.position = p;
+        }
+    }
+
+    public sealed class CoinFloat : MonoBehaviour
+    {
+        private Vector3 startPosition;
+        private float phase;
+        private void Start()
+        {
+            startPosition = transform.position;
+            phase = startPosition.x * .73f;
+        }
+        private void Update()
+        {
+            var p = startPosition;
+            p.y += Mathf.Sin(Time.time * 2.4f + phase) * .12f;
+            transform.position = p;
+            transform.Rotate(0, 0, 55f * Time.deltaTime);
         }
     }
 
