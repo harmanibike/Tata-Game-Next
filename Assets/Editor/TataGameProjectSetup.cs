@@ -20,7 +20,6 @@ namespace TataGame.Editor
             var eventSystem = new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             EditorSceneManager.SaveScene(scene, "Assets/Scenes/Launcher.unity");
 
-            var settings = AssetDatabase.LoadAssetAtPath<EditorBuildSettingsScene[]>("ProjectSettings/EditorBuildSettings.asset");
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene("Assets/Scenes/Launcher.unity", true) };
             AssetDatabase.SaveAssets();
             Debug.Log("Tata Game launcher scene created. Add each game scene to Build Settings as it is implemented.");
