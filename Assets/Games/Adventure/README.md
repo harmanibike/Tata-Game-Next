@@ -23,3 +23,14 @@ Catatan: ini masih prototipe kode runtime. Wajib dibuka dan diuji di Unity Edito
 - Jatuh dari platform atau terkena musuh akan mengembalikan pemain ke titik respawn aktif.
 - Skor koin terbaik disimpan secara lokal menggunakan PlayerPrefs dan tetap tersedia setelah aplikasi ditutup.
 - Tombol lompat memakai input keyboard tanpa ketergantungan pada mapping tombol "Jump" lama.
+
+## Tiga level dan progres
+
+- Level 1: padang rumput dengan susunan platform dasar.
+- Level 2: tema es dengan lompatan platform yang lebih rapat dan musuh patroli.
+- Level 3: tema lava dengan lebih banyak platform, koin, dan musuh.
+- Menyelesaikan level membuka level berikutnya; progres level terbuka disimpan di PlayerPrefs.
+- Tombol NEXT LEVEL memulai level berikutnya. Tombol PLAY AGAIN mengulang level aktif.
+- Setelah level 3 selesai, permainan menampilkan ALL LEVELS COMPLETE.
+
+Catatan pengujian: susunan level dibuat saat runtime. Perlu uji di Unity Editor untuk memastikan semua lompatan, checkpoint, musuh, dan pemicu akhir level dapat dijangkau dengan nyaman pada rasio layar Android.
