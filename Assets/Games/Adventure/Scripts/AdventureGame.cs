@@ -1,0 +1,224 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace TataGame.Games.Adventure
+{
+    public sealed class AdventureGame : MonoBehaviour
+    {
+        private Rigidbody2D playerBody;
+        private Transform player;
+        private Camera gameCamera;
+        private Text hud;
+        private int coins;
+        private bool finished;
+        private float horizontal;
+        private bool jumpQueued;
+        private bool grounded;
+        private float moveSpeed = 6.2f;
+        private float jumpForce = 12.5f;
+
+        private void Start()
+        {
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+            BuildWorld();
+            BuildHud();
+        }
+
+        private void Update()
+        {
+            if (finished) return;
+            horizontal = Input.GetAxisRaw("Horizontal");
+            if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.UpArrow) || Input.GetButtonDown("Jump")) jumpQueued = true;
+            if (player.position.y < -8f) ResetPlayer();
+            UpdateCamera();
+        }
+
+        private void FixedUpdate()
+        {
+            if (playerBody == null || finished) return;
+            var velocity = playerBody.velocity;
+            velocity.x = horizontal * moveSpeed;
+            playerBody.velocity = velocity;
+            if (jumpQueued && grounded)
+            {
+                playerBody.velocity = new Vector2(playerBody.velocity.x, jumpForce);
+                grounded = false;
+            }
+            jumpQueued = false;
+        }
+
+        public void SetMove(float value) { horizontal = value; }
+        public void RequestJump() { jumpQueued = true; }
+
+        private void BuildWorld()
+        {
+            gameCamera = Camera.main;
+            if (gameCamera == null)
+            {
+                var cameraObject = new GameObject("Main Camera");
+                cameraObject.tag = "MainCamera";
+                gameCamera = cameraObject.AddComponent<Camera>();
+            }
+            gameCamera.orthographic = true;
+            gameCamera.orthographicSize = 6.2f;
+            gameCamera.backgroundColor = new Color(.43f, .72f, .94f);
+            gameCamera.transform.position = new Vector3(0, 2, -10);
+
+            CreatePlatform("Start Island", new Vector2(0, -2.2f), new Vector2(13, 1), new Color(.22f,.58f,.30f));
+            CreatePlatform("Platform A", new Vector2(11, .1f), new Vector2(5, .7f), new Color(.25f,.62f,.34f));
+            CreatePlatform("Platform B", new Vector2(19, 2.1f), new Vector2(5, .7f), new Color(.25f,.62f,.34f));
+            CreatePlatform("Platform C", new Vector2(27, .1f), new Vector2(6, .7f), new Color(.25f,.62f,.34f));
+            CreatePlatform("Finish Island", new Vector2(37, -1.5f), new Vector2(12, 1), new Color(.22f,.58f,.30f));
+            CreatePlayer();
+            for (int i = 0; i < 5; i++) CreateCoin(new Vector2(4 + i * 2, -.65f));
+            for (int i = 0; i < 3; i++) CreateCoin(new Vector2(10 + i * 2, 1.15f));
+            for (int i = 0; i < 3; i++) CreateCoin(new Vector2(26 + i * 1.6f, 1.15f));
+            CreateGoal(new Vector2(40, -.25f));
+        }
+
+        private void CreatePlayer()
+        {
+            var obj = new GameObject("Player");
+            obj.transform.position = new Vector3(-3, -.9f, 0);
+            obj.transform.localScale = new Vector3(.8f, 1.15f, 1);
+            var sprite = obj.AddComponent<SpriteRenderer>();
+            sprite.sprite = MakeSprite(new Color(.12f,.25f,.78f));
+            playerBody = obj.AddComponent<Rigidbody2D>();
+            playerBody.freezeRotation = true;
+            playerBody.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
+            var collider = obj.AddComponent<BoxCollider2D>();
+            collider.size = Vector2.one;
+            player = obj.transform;
+            var feet = new GameObject("GroundCheck").transform;
+            feet.SetParent(player, false);
+            feet.localPosition = new Vector3(0, -.56f, 0);
+            var check = feet.gameObject.AddComponent<GroundCheck>();
+            check.owner = this;
+        }
+
+        private void CreatePlatform(string name, Vector2 position, Vector2 size, Color color)
+        {
+            var obj = new GameObject(name);
+            obj.transform.position = position;
+            obj.transform.localScale = size;
+            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(color);
+            obj.AddComponent<BoxCollider2D>();
+        }
+
+        private void CreateCoin(Vector2 position)
+        {
+            var obj = new GameObject("Coin");
+            obj.transform.position = position;
+            obj.transform.localScale = Vector3.one * .48f;
+            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(new Color(1f,.78f,.12f));
+            var collider = obj.AddComponent<CircleCollider2D>();
+            collider.isTrigger = true;
+            obj.AddComponent<CoinPickup>().game = this;
+        }
+
+        private void CreateGoal(Vector2 position)
+        {
+            var obj = new GameObject("FinishFlag");
+            obj.transform.position = position;
+            obj.transform.localScale = new Vector3(.45f, 2.2f, 1);
+            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(new Color(.95f,.25f,.2f));
+            var collider = obj.AddComponent<BoxCollider2D>();
+            collider.isTrigger = true;
+            obj.AddComponent<FinishTrigger>().game = this;
+        }
+
+        internal void CollectCoin(GameObject coin)
+        {
+            if (coin == null) return;
+            coins++;
+            Destroy(coin);
+            UpdateHud();
+        }
+
+        internal void Finish()
+        {
+            finished = true;
+            hud.text = "LEVEL COMPLETE!   COINS: " + coins + "     TAP RESTART";
+            var button = hud.GetComponentInParent<Canvas>().gameObject.AddComponent<Button>();
+            button.onClick.AddListener(() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+        }
+
+        private void BuildHud()
+        {
+            var canvasObject = new GameObject("HUD", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            var canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920,1080);
+            hud = MakeText(canvasObject.transform, "COINS  0     SUPER PIXEL ADVENTURE", 28, TextAnchor.UpperLeft);
+            hud.rectTransform.anchorMin = new Vector2(0,1);
+            hud.rectTransform.anchorMax = new Vector2(1,1);
+            hud.rectTransform.pivot = new Vector2(.5f,1);
+            hud.rectTransform.sizeDelta = new Vector2(-80,75);
+            hud.rectTransform.anchoredPosition = new Vector2(0,-28);
+            CreateTouchButton(canvasObject.transform,"◀",new Vector2(90,90),new Vector2(90,90),-1);
+            CreateTouchButton(canvasObject.transform,"▶",new Vector2(205,90),new Vector2(90,90),1);
+            CreateTouchButton(canvasObject.transform,"JUMP",new Vector2(-130,90),new Vector2(180,100),2);
+        }
+
+        private void CreateTouchButton(Transform parent,string label,Vector2 position,Vector2 size,int action)
+        {
+            var go = new GameObject("Control_"+label,typeof(RectTransform),typeof(Image),typeof(Button));
+            go.transform.SetParent(parent,false);
+            var rect=go.GetComponent<RectTransform>();
+            rect.anchorMin=action==2?new Vector2(1,0):new Vector2(0,0);
+            rect.anchorMax=action==2?new Vector2(1,0):new Vector2(0,0);
+            rect.pivot=new Vector2(.5f,.5f);
+            rect.anchoredPosition=position;
+            rect.sizeDelta=size;
+            go.GetComponent<Image>().color=new Color(.05f,.10f,.18f,.72f);
+            var text=MakeText(go.transform,label,30,TextAnchor.MiddleCenter);
+            text.rectTransform.anchorMin=Vector2.zero;text.rectTransform.anchorMax=Vector2.one;text.rectTransform.offsetMin=Vector2.zero;text.rectTransform.offsetMax=Vector2.zero;
+            var button=go.GetComponent<Button>();
+            if(action==2) button.onClick.AddListener(RequestJump);
+            else button.onClick.AddListener(()=>SetMove(action));
+        }
+
+        private Text MakeText(Transform parent,string value,int size,TextAnchor anchor)
+        {
+            var go=new GameObject("Text",typeof(RectTransform),typeof(Text));go.transform.SetParent(parent,false);
+            var text=go.GetComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("Arial.ttf");text.text=value;text.fontSize=size;text.color=Color.white;text.alignment=anchor;text.fontStyle=FontStyle.Bold;
+            return text;
+        }
+
+        private void UpdateHud(){ if(hud!=null) hud.text="COINS  "+coins+"     SUPER PIXEL ADVENTURE"; }
+        private void UpdateCamera(){ if(gameCamera!=null && player!=null){var target=new Vector3(player.position.x+3,2,-10);gameCamera.transform.position=Vector3.Lerp(gameCamera.transform.position,target,Time.deltaTime*4f);} }
+        private void ResetPlayer(){player.position=new Vector3(-3,-.9f,0);playerBody.velocity=Vector2.zero;}
+
+        private Sprite MakeSprite(Color color)
+        {
+            var texture=new Texture2D(16,16,TextureFormat.RGBA32,false);var pixels=new Color[256];
+            for(int i=0;i<pixels.Length;i++) pixels[i]=color;
+            texture.SetPixels(pixels);texture.Apply();texture.filterMode=FilterMode.Point;
+            return Sprite.Create(texture,new Rect(0,0,16,16),new Vector2(.5f,.5f),16);
+        }
+
+        public void SetGrounded(bool value){grounded=value;}
+    }
+
+    public sealed class CoinPickup : MonoBehaviour
+    {
+        public AdventureGame game;
+        private void OnTriggerEnter2D(Collider2D other){if(other.GetComponent<Rigidbody2D>()!=null)game.CollectCoin(gameObject);}
+    }
+
+    public sealed class FinishTrigger : MonoBehaviour
+    {
+        public AdventureGame game;
+        private void OnTriggerEnter2D(Collider2D other){if(other.GetComponent<Rigidbody2D>()!=null)game.Finish();}
+    }
+
+    public sealed class GroundCheck : MonoBehaviour
+    {
+        public AdventureGame owner;
+        private void OnTriggerEnter2D(Collider2D other){if(other.GetComponent<Collider2D>()!=null)owner.SetGrounded(true);}
+        private void OnTriggerExit2D(Collider2D other){if(other.GetComponent<Collider2D>()!=null)owner.SetGrounded(false);}
+    }
+}
