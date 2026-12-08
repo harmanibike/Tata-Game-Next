@@ -684,61 +684,99 @@ namespace TataGame.Games.Adventure
 
         private Sprite MakePlayerSprite(int frame)
         {
-            const int width = 16, height = 20;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
-            var pixels = new Color[width * height];
-            for (int i = 0; i < pixels.Length; i++) pixels[i] = new Color(0, 0, 0, 0);
-            Color outline = new Color(.12f, .09f, .12f);
-            Color skin = new Color(1f, .69f, .43f);
-            Color hair = new Color(.22f, .12f, .08f);
-            Color shirt = new Color(.12f, .38f, .92f);
-            Color shirtLight = new Color(.35f, .65f, 1f);
-            Color pants = new Color(.16f, .20f, .32f);
-            Color shoes = new Color(.92f, .28f, .12f);
+            const int width = 48, height = 64;
+            var texture = new Texture2D(width,height,TextureFormat.RGBA32,false);
+            var pixels = new Color[width*height];
+            for(int i=0;i<pixels.Length;i++) pixels[i]=new Color(0,0,0,0);
 
-            System.Action<int,int,int,int,Color> rect = (x0,y0,x1,y1,color) =>
+            Color outline=new Color(.12f,.075f,.09f);
+            Color skin=new Color(1f,.68f,.43f);
+            Color skinLight=new Color(1f,.82f,.62f);
+            Color hair=new Color(.20f,.105f,.065f);
+            Color shirt=new Color(.10f,.34f,.82f);
+            Color shirtLight=new Color(.32f,.61f,1f);
+            Color pants=new Color(.12f,.17f,.29f);
+            Color shoe=new Color(.91f,.23f,.12f);
+            Color shoeLight=new Color(1f,.52f,.24f);
+
+            System.Action<float,float,float,float,Color> ellipse=(cx,cy,rx,ry,color)=>
             {
-                for (int y = y0; y <= y1; y++)
-                    for (int x = x0; x <= x1; x++)
-                        if (x >= 0 && x < width && y >= 0 && y < height)
-                            pixels[y * width + x] = color;
+                int minX=Mathf.Max(0,Mathf.FloorToInt(cx-rx-1));
+                int maxX=Mathf.Min(width-1,Mathf.CeilToInt(cx+rx+1));
+                int minY=Mathf.Max(0,Mathf.FloorToInt(cy-ry-1));
+                int maxY=Mathf.Min(height-1,Mathf.CeilToInt(cy+ry+1));
+                for(int y=minY;y<=maxY;y++)
+                for(int x=minX;x<=maxX;x++)
+                {
+                    float dx=(x+.5f-cx)/rx, dy=(y+.5f-cy)/ry;
+                    float d=dx*dx+dy*dy;
+                    if(d<=1f) pixels[y*width+x]=color;
+                }
+            };
+            System.Action<int,int,int,int,Color> rect=(x0,y0,x1,y1,color)=>
+            {
+                for(int y=Mathf.Max(0,y0);y<=Mathf.Min(height-1,y1);y++)
+                for(int x=Mathf.Max(0,x0);x<=Mathf.Min(width-1,x1);x++)
+                    pixels[y*width+x]=color;
             };
 
-            // Head, hair and face.
-            rect(4,13,11,18,outline);
-            rect(5,13,10,17,skin);
-            rect(4,16,11,18,hair);
-            rect(5,15,10,17,skin);
-            rect(6,14,6,14,outline);
-            rect(9,14,9,14,outline);
-            rect(7,13,8,13,new Color(.75f,.25f,.22f));
+            // Feet and legs change pose between idle, run and jump frames.
+            float stride=frame==1?3f:frame==2?-3f:0f;
+            if(frame==3) stride=1.5f;
+            ellipse(17+stride,7,9,5,outline);
+            ellipse(32-stride,7,9,5,outline);
+            ellipse(17+stride,8,7.5f,3.7f,shoe);
+            ellipse(32-stride,8,7.5f,3.7f,shoe);
+            ellipse(18+stride,9,4.5f,1.3f,shoeLight);
+            ellipse(33-stride,9,4.5f,1.3f,shoeLight);
+            ellipse(18,17+stride*.25f,5.8f,11,outline);
+            ellipse(30,17-stride*.25f,5.8f,11,outline);
+            ellipse(18,18+stride*.25f,4.1f,9.2f,pants);
+            ellipse(30,18-stride*.25f,4.1f,9.2f,pants);
+            rect(16,20,32,23,pants);
 
-            // Body and arms.
-            rect(3,7,12,13,outline);
-            rect(4,8,11,12,shirt);
-            rect(5,10,10,12,shirtLight);
-            rect(2,8,3,12,skin);
-            rect(12,8,13,12,skin);
-            rect(2,7,3,8,outline);
-            rect(12,7,13,8,outline);
+            // Arms behind the torso.
+            float armSwing=frame==1?5f:frame==2?-5f:frame==3?3f:0f;
+            ellipse(9,37+armSwing,5.5f,12,outline);
+            ellipse(39,37-armSwing,5.5f,12,outline);
+            ellipse(9,37+armSwing,3.7f,10,skin);
+            ellipse(39,37-armSwing,3.7f,10,skin);
+            ellipse(9,27+armSwing,4.5f,4.5f,skinLight);
+            ellipse(39,27-armSwing,4.5f,4.5f,skinLight);
 
-            // Animated legs: alternate foot positions while running.
-            int leftFoot = frame == 1 ? 1 : frame == 2 ? 3 : 2;
-            int rightFoot = frame == 1 ? 3 : frame == 2 ? 1 : 2;
-            if (frame == 3) { leftFoot = 3; rightFoot = 3; }
-            rect(4,3,7,7,outline);
-            rect(8,3,11,7,outline);
-            rect(5,4,6,7,pants);
-            rect(9,4,10,7,pants);
-            rect(4-leftFoot/2,1,7-leftFoot/2,3,shoes);
-            rect(8+rightFoot/2,1,11+rightFoot/2,3,shoes);
-            if (frame == 0) { rect(4,1,7,2,shoes); rect(8,1,11,2,shoes); }
-            if (frame == 3) { rect(3,2,6,3,shoes); rect(10,2,13,3,shoes); }
+            // Rounded jacket with shaded side and chest highlight.
+            ellipse(24,35,15,17,outline);
+            ellipse(24,36,12.8f,15,shirt);
+            ellipse(20,42,6.5f,7.5f,shirtLight);
+            ellipse(29,33,5.5f,10,new Color(.07f,.23f,.62f));
+            rect(21,23,27,26,outline);
+            ellipse(24,24,3.5f,3f,new Color(.95f,.75f,.25f));
+
+            // Neck and face.
+            rect(19,47,29,53,outline);
+            rect(21,47,27,53,skin);
+            ellipse(24,54,12,11,outline);
+            ellipse(24,55,10,9.2f,skin);
+            ellipse(20,57,3.2f,3.2f,skinLight);
+            // Hair cap and side locks.
+            ellipse(24,61,11,5.5f,hair);
+            ellipse(14,56,3.5f,7f,hair);
+            ellipse(34,56,3.5f,7f,hair);
+            ellipse(19,62,5,2.2f,new Color(.34f,.20f,.12f));
+            // Eyes, brows and smile.
+            rect(18,54,21,57,outline);
+            rect(27,54,30,57,outline);
+            rect(19,56,20,57,Color.white);
+            rect(28,56,29,57,Color.white);
+            rect(19,59,22,60,hair);
+            rect(27,59,30,60,hair);
+            rect(22,50,26,51,new Color(.68f,.24f,.20f));
 
             texture.SetPixels(pixels);
-            texture.filterMode = FilterMode.Point;
+            texture.filterMode=FilterMode.Bilinear;
+            texture.wrapMode=TextureWrapMode.Clamp;
             texture.Apply();
-            return Sprite.Create(texture, new Rect(0,0,width,height), new Vector2(.5f,.12f), 16);
+            return Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(.5f,.08f),48);
         }
 
         private void UpdatePlayerAnimation()
