@@ -5,7 +5,7 @@ A first self-contained 2D platform level is generated at runtime by `AdventureGa
 ## Create the scene
 Open the project in Unity 6 LTS, wait for scripts to compile, then select **Tata Game > Setup > Create Adventure Scene**. This generates `Assets/Scenes/Game_Adventure.unity` and adds it to Build Settings (with the launcher scene).
 
-This is an early prototype. Character art/animation, enemy AI, sound, multiple levels, persistent rewards and Bluetooth gamepad mapping are still planned. Test and fix any Unity compile/runtime issues before distributing an APK.
+This is an early prototype. Test and fix any Unity compile/runtime issues before distributing an APK.
 
 
 ## Tantangan prototipe terbaru
@@ -34,3 +34,13 @@ Catatan: ini masih prototipe kode runtime. Wajib dibuka dan diuji di Unity Edito
 - Setelah level 3 selesai, permainan menampilkan ALL LEVELS COMPLETE.
 
 Catatan pengujian: susunan level dibuat saat runtime. Perlu uji di Unity Editor untuk memastikan semua lompatan, checkpoint, musuh, dan pemicu akhir level dapat dijangkau dengan nyaman pada rasio layar Android.
+
+
+## Karakter pixel-art
+
+- Karakter pemain dibuat dari sprite pixel-art prosedural sehingga tidak membutuhkan aset gambar eksternal.
+- Animasi berganti otomatis untuk kondisi diam, berlari, dan melompat.
+- Karakter menghadap kiri/kanan mengikuti arah gerak.
+- Sprite menggunakan filter Point agar piksel tetap tajam saat diperbesar.
+
+Catatan: animasi dan tampilan karakter belum diuji di Unity Editor pada perangkat Android. Tahap berikutnya adalah menambahkan latar belakang/paralaks, efek visual, dan audio setelah validasi scene.
