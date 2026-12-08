@@ -16,6 +16,9 @@ namespace TataGame.Games.Adventure
         private readonly List<ParallaxLayer> parallaxLayers = new List<ParallaxLayer>();
         private readonly Dictionary<int, Sprite> terrainSpriteCache = new Dictionary<int, Sprite>();
         private Sprite detailedCoinSprite;
+        private Sprite enemySprite;
+        private Sprite foliageSprite;
+        private Sprite barkSprite;
         private Camera gameCamera;
         private Text hud;
         private int coins;
@@ -293,7 +296,11 @@ namespace TataGame.Games.Adventure
             var obj = new GameObject("Patrol Enemy");
             obj.transform.position = position;
             obj.transform.localScale = new Vector3(.9f, .9f, 1);
-            obj.AddComponent<SpriteRenderer>().sprite = MakeSprite(new Color(.78f, .16f, .20f));
+            var enemyRenderer = obj.AddComponent<SpriteRenderer>();
+            if (enemySprite == null) enemySprite = MakeEnemySprite();
+            enemyRenderer.sprite = enemySprite;
+            enemyRenderer.sortingOrder = 4;
+            obj.AddComponent<EnemyVisual>();
             var body = obj.AddComponent<Rigidbody2D>();
             body.bodyType = RigidbodyType2D.Kinematic;
             var collider = obj.AddComponent<BoxCollider2D>();
@@ -511,21 +518,111 @@ namespace TataGame.Games.Adventure
 
         private void CreateTree(float x, float y, Color leaves)
         {
-            CreateDecorRect("Tree Trunk", new Vector2(x,y+.65f), new Vector2(.32f,1.5f), new Color(.38f,.22f,.12f), -2);
-            CreateCircle("Tree Crown", new Vector2(x,y+1.8f), new Vector2(1.8f,1.8f), leaves, -2);
-            CreateCircle("Tree Crown", new Vector2(x-.55f,y+1.35f), new Vector2(1.15f,1.25f), leaves, -2);
+            if (barkSprite == null) barkSprite = MakeBarkSprite();
+            if (foliageSprite == null) foliageSprite = MakeFoliageSprite();
+            CreateDecorSprite("Tree Trunk", new Vector2(x,y+.65f), new Vector2(.42f,1.65f), barkSprite, -3);
+            CreateDecorSprite("Tree Crown Back", new Vector2(x+.18f,y+1.65f), new Vector2(2.15f,2.05f), foliageSprite, -2, leaves * .78f);
+            CreateDecorSprite("Tree Crown", new Vector2(x-.38f,y+1.95f), new Vector2(1.8f,1.85f), foliageSprite, -1, leaves);
+            CreateDecorSprite("Tree Crown Light", new Vector2(x-.58f,y+2.12f), new Vector2(.85f,.75f), foliageSprite, 0, Color.Lerp(leaves,Color.white,.22f));
         }
 
         private void CreateIcePine(float x, float y)
         {
-            CreateDecorRect("Ice Pine Trunk", new Vector2(x,y+.65f), new Vector2(.22f,1.5f), new Color(.35f,.45f,.55f), -2);
-            CreateTriangle("Ice Pine", new Vector2(x,y+1.65f), new Vector2(1.65f,2.5f), new Color(.76f,.93f,1f), -2);
+            if (barkSprite == null) barkSprite = MakeBarkSprite();
+            CreateDecorSprite("Ice Pine Trunk", new Vector2(x,y+.65f), new Vector2(.25f,1.5f), barkSprite, -3, new Color(.55f,.68f,.78f));
+            CreateTriangle("Ice Pine Lower", new Vector2(x,y+1.25f), new Vector2(1.85f,2.15f), new Color(.52f,.78f,.88f), -2);
+            CreateTriangle("Ice Pine Upper", new Vector2(x,y+2.0f), new Vector2(1.35f,1.8f), new Color(.83f,.96f,1f), -1);
+            CreateTriangle("Ice Pine Snow", new Vector2(x-.08f,y+2.25f), new Vector2(.8f,1.15f), Color.white, 0);
         }
 
         private void CreateRockSpire(float x, float y, Color color)
         {
             CreateTriangle("Lava Rock", new Vector2(x,y+1.1f), new Vector2(1.6f,2.7f), color, -2);
             CreateCircle("Lava Ember", new Vector2(x+.25f,y+2.1f), new Vector2(.25f,.25f), new Color(1f,.62f,.12f), -1);
+        }
+
+        private void CreateDecorSprite(string name, Vector2 position, Vector2 size, Sprite sprite, int order, Color? tint = null)
+        {
+            var obj = new GameObject(name);
+            obj.transform.position = new Vector3(position.x,position.y,3);
+            obj.transform.localScale = new Vector3(size.x,size.y,1);
+            var renderer = obj.AddComponent<SpriteRenderer>();
+            renderer.sprite = sprite;
+            renderer.color = tint.HasValue ? tint.Value : Color.white;
+            renderer.sortingOrder = order;
+        }
+
+        private Sprite MakeFoliageSprite()
+        {
+            const int side = 64;
+            var texture = new Texture2D(side,side,TextureFormat.RGBA32,false);
+            var pixels = new Color[side*side];
+            for (int y=0;y<side;y++)
+            for (int x=0;x<side;x++)
+            {
+                float nx=(x-31.5f)/29f, ny=(y-31.5f)/29f;
+                float d=nx*nx+ny*ny;
+                Color col=new Color(0,0,0,0);
+                if(d<1f)
+                {
+                    float light=Mathf.Clamp01(.78f + .2f*ny - .12f*nx + .05f*Mathf.Sin(x*.48f+y*.31f));
+                    col=new Color(light,light,light,1f);
+                    if(d>.86f) col*=.72f;
+                    if(y>39 && x>12 && x<47) col=Color.Lerp(col,Color.white,.28f);
+                    if((x*17+y*29)%113<3) col*=.72f;
+                }
+                pixels[y*side+x]=col;
+            }
+            texture.SetPixels(pixels); texture.filterMode=FilterMode.Bilinear; texture.Apply();
+            return Sprite.Create(texture,new Rect(0,0,side,side),new Vector2(.5f,.5f),64);
+        }
+
+        private Sprite MakeBarkSprite()
+        {
+            const int width=32,height=64;
+            var texture=new Texture2D(width,height,TextureFormat.RGBA32,false);
+            var pixels=new Color[width*height];
+            for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++)
+            {
+                float grain=Mathf.Sin(x*.8f+y*.13f)*.08f;
+                Color col=new Color(.34f+grain,.19f+grain*.5f,.09f,1f);
+                if(x<3 || x>28) col*=.62f;
+                if((x+y*3)%19<2) col=Color.Lerp(col,new Color(.72f,.46f,.22f),.35f);
+                pixels[y*width+x]=col;
+            }
+            texture.SetPixels(pixels); texture.filterMode=FilterMode.Bilinear; texture.Apply();
+            return Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(.5f,.5f),64);
+        }
+
+        private Sprite MakeEnemySprite()
+        {
+            const int width=48,height=40;
+            var texture=new Texture2D(width,height,TextureFormat.RGBA32,false);
+            var pixels=new Color[width*height];
+            Color outline=new Color(.16f,.07f,.10f);
+            Color body=new Color(.78f,.16f,.20f);
+            Color light=new Color(1f,.38f,.31f);
+            for(int y=0;y<height;y++)
+            for(int x=0;x<width;x++)
+            {
+                float nx=(x-23.5f)/21f, ny=(y-18f)/17f;
+                float d=nx*nx+ny*ny;
+                Color col=new Color(0,0,0,0);
+                if(d<1.12f)
+                {
+                    col=d>.88f?outline:Color.Lerp(body,light,Mathf.Clamp01(.45f+ny*.38f-nx*.18f));
+                    if(y<8 && x>7 && x<40) col=outline;
+                }
+                // eyes and little glints
+                if((x>=13&&x<=17&&y>=20&&y<=26)||(x>=30&&x<=34&&y>=20&&y<=26)) col=Color.white;
+                if((x==15||x==32)&&y>=21&&y<=24) col=outline;
+                if((x==14||x==31)&&y==25) col=Color.white;
+                if(y>=3&&y<=6&&((x>=8&&x<=17)||(x>=30&&x<=39))) col=outline;
+                pixels[y*width+x]=col;
+            }
+            texture.SetPixels(pixels); texture.filterMode=FilterMode.Bilinear; texture.Apply();
+            return Sprite.Create(texture,new Rect(0,0,width,height),new Vector2(.5f,.15f),32);
         }
 
         private void CreateDecorRect(string name, Vector2 position, Vector2 size, Color color, int order)
@@ -678,6 +775,18 @@ namespace TataGame.Games.Adventure
             var p = transform.position;
             p.x = originX + cameraX * factor;
             transform.position = p;
+        }
+    }
+
+    public sealed class EnemyVisual : MonoBehaviour
+    {
+        private Vector3 baseScale;
+        private float phase;
+        private void Start(){baseScale=transform.localScale;phase=transform.position.x*.61f;}
+        private void Update()
+        {
+            float pulse=1f+Mathf.Sin(Time.time*5f+phase)*.035f;
+            transform.localScale=new Vector3(baseScale.x*pulse,baseScale.y*(2f-pulse),baseScale.z);
         }
     }
 
