@@ -44,3 +44,14 @@ Catatan pengujian: susunan level dibuat saat runtime. Perlu uji di Unity Editor 
 - Sprite menggunakan filter Point agar piksel tetap tajam saat diperbesar.
 
 Catatan: animasi dan tampilan karakter belum diuji di Unity Editor pada perangkat Android. Tahap berikutnya adalah menambahkan latar belakang/paralaks, efek visual, dan audio setelah validasi scene.
+
+
+## Lingkungan dan latar belakang
+
+- Latar belakang pegunungan dan bukit memakai gerak paralaks agar dunia terasa memiliki kedalaman saat kamera mengikuti pemain.
+- Level 1 memiliki matahari, awan, dan pepohonan.
+- Level 2 memiliki suasana es dengan awan pucat dan pohon pinus bersalju.
+- Level 3 memiliki cahaya lava dan formasi batuan.
+- Dekorasi dibuat secara prosedural dari sprite sederhana; belum menggunakan paket aset eksternal.
+
+Catatan: ini peningkatan visual prototipe, belum hasil final. Perlu pemeriksaan di Unity Editor untuk memastikan urutan render, skala objek, dan performa pada perangkat Android.
