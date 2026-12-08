@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
+using UnityEngine.EventSystems;
+using System.Collections.Generic;
 
 namespace TataGame.Games.Adventure
 {
@@ -93,6 +95,9 @@ namespace TataGame.Games.Adventure
             var feet = new GameObject("GroundCheck").transform;
             feet.SetParent(player, false);
             feet.localPosition = new Vector3(0, -.56f, 0);
+            var feetCollider = feet.gameObject.AddComponent<CircleCollider2D>();
+            feetCollider.isTrigger = true;
+            feetCollider.radius = .12f;
             var check = feet.gameObject.AddComponent<GroundCheck>();
             check.owner = this;
         }
@@ -178,13 +183,25 @@ namespace TataGame.Games.Adventure
             text.rectTransform.anchorMin=Vector2.zero;text.rectTransform.anchorMax=Vector2.one;text.rectTransform.offsetMin=Vector2.zero;text.rectTransform.offsetMax=Vector2.zero;
             var button=go.GetComponent<Button>();
             if(action==2) button.onClick.AddListener(RequestJump);
-            else button.onClick.AddListener(()=>SetMove(action));
+            else
+            {
+                var trigger=go.AddComponent<EventTrigger>();
+                var down=new EventTrigger.Entry { eventID=EventTriggerType.PointerDown };
+                down.callback.AddListener(_=>SetMove(action));
+                trigger.triggers.Add(down);
+                var up=new EventTrigger.Entry { eventID=EventTriggerType.PointerUp };
+                up.callback.AddListener(_=>SetMove(0));
+                trigger.triggers.Add(up);
+                var exit=new EventTrigger.Entry { eventID=EventTriggerType.PointerExit };
+                exit.callback.AddListener(_=>SetMove(0));
+                trigger.triggers.Add(exit);
+            }
         }
 
         private Text MakeText(Transform parent,string value,int size,TextAnchor anchor)
         {
             var go=new GameObject("Text",typeof(RectTransform),typeof(Text));go.transform.SetParent(parent,false);
-            var text=go.GetComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("Arial.ttf");text.text=value;text.fontSize=size;text.color=Color.white;text.alignment=anchor;text.fontStyle=FontStyle.Bold;
+            var text=go.GetComponent<Text>();text.font=Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");text.text=value;text.fontSize=size;text.color=Color.white;text.alignment=anchor;text.fontStyle=FontStyle.Bold;
             return text;
         }
 
