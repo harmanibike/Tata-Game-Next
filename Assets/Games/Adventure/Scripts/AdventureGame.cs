@@ -14,6 +14,7 @@ namespace TataGame.Games.Adventure
         private Text hud;
         private int coins;
         private int lives = 3;
+        private int currentLevel;
         private Vector3 checkpointPosition = new Vector3(-3, -.9f, 0);
         private bool checkpointReached;
         private bool finished;
@@ -27,6 +28,7 @@ namespace TataGame.Games.Adventure
         private void Start()
         {
             Screen.orientation = ScreenOrientation.LandscapeLeft;
+            currentLevel = Mathf.Clamp(PlayerPrefs.GetInt("TataGame.Adventure.CurrentLevel", 1), 1, 3);
             BuildWorld();
             BuildHud();
         }
@@ -72,19 +74,52 @@ namespace TataGame.Games.Adventure
             gameCamera.backgroundColor = new Color(.43f, .72f, .94f);
             gameCamera.transform.position = new Vector3(0, 2, -10);
 
-            CreatePlatform("Start Island", new Vector2(0, -2.2f), new Vector2(13, 1), new Color(.22f,.58f,.30f));
-            CreatePlatform("Platform A", new Vector2(11, .1f), new Vector2(5, .7f), new Color(.25f,.62f,.34f));
-            CreatePlatform("Platform B", new Vector2(19, 2.1f), new Vector2(5, .7f), new Color(.25f,.62f,.34f));
-            CreatePlatform("Platform C", new Vector2(27, .1f), new Vector2(6, .7f), new Color(.25f,.62f,.34f));
-            CreatePlatform("Finish Island", new Vector2(37, -1.5f), new Vector2(12, 1), new Color(.22f,.58f,.30f));
+            Color ground = currentLevel == 2 ? new Color(.24f,.48f,.68f) : currentLevel == 3 ? new Color(.48f,.25f,.20f) : new Color(.22f,.58f,.30f);
+            Color platform = currentLevel == 2 ? new Color(.35f,.72f,.86f) : currentLevel == 3 ? new Color(.85f,.38f,.18f) : new Color(.25f,.62f,.34f);
+            CreatePlatform("Start Island", new Vector2(0, -2.2f), new Vector2(13, 1), ground);
+            if (currentLevel == 1)
+            {
+                CreatePlatform("Platform A", new Vector2(11, .1f), new Vector2(5, .7f), platform);
+                CreatePlatform("Platform B", new Vector2(19, 2.1f), new Vector2(5, .7f), platform);
+                CreatePlatform("Platform C", new Vector2(27, .1f), new Vector2(6, .7f), platform);
+                CreatePlatform("Finish Island", new Vector2(37, -1.5f), new Vector2(12, 1), ground);
+                for (int i = 0; i < 5; i++) CreateCoin(new Vector2(4 + i * 2, -.65f));
+                for (int i = 0; i < 3; i++) CreateCoin(new Vector2(10 + i * 2, 1.15f));
+                for (int i = 0; i < 3; i++) CreateCoin(new Vector2(26 + i * 1.6f, 1.15f));
+                CreateEnemy(new Vector2(3, -1.25f), 2.0f);
+                CreateEnemy(new Vector2(28, .95f), 2.5f);
+                CreateCheckpoint(new Vector2(19, 3.25f));
+                CreateGoal(new Vector2(40, -.25f));
+            }
+            else if (currentLevel == 2)
+            {
+                CreatePlatform("Ice Step A", new Vector2(9, .1f), new Vector2(4, .7f), platform);
+                CreatePlatform("Ice Step B", new Vector2(16, 1.8f), new Vector2(4, .7f), platform);
+                CreatePlatform("Ice Step C", new Vector2(23, -.1f), new Vector2(4, .7f), platform);
+                CreatePlatform("Ice Step D", new Vector2(30, 1.7f), new Vector2(5, .7f), platform);
+                CreatePlatform("Finish Island", new Vector2(39, -1.5f), new Vector2(12, 1), ground);
+                for (int i = 0; i < 12; i++) CreateCoin(new Vector2(4 + i * 2.4f, i % 2 == 0 ? .9f : 2.7f));
+                CreateEnemy(new Vector2(9, .95f), 1.6f);
+                CreateEnemy(new Vector2(30, 2.75f), 2.0f);
+                CreateCheckpoint(new Vector2(16, 2.95f));
+                CreateGoal(new Vector2(42, -.25f));
+            }
+            else
+            {
+                CreatePlatform("Lava Step A", new Vector2(9, .6f), new Vector2(4, .7f), platform);
+                CreatePlatform("Lava Step B", new Vector2(16, 2.3f), new Vector2(4, .7f), platform);
+                CreatePlatform("Lava Step C", new Vector2(23, .6f), new Vector2(4, .7f), platform);
+                CreatePlatform("Lava Step D", new Vector2(30, 2.3f), new Vector2(4, .7f), platform);
+                CreatePlatform("Lava Step E", new Vector2(37, .6f), new Vector2(4, .7f), platform);
+                CreatePlatform("Finish Island", new Vector2(46, -1.5f), new Vector2(12, 1), ground);
+                for (int i = 0; i < 15; i++) CreateCoin(new Vector2(4 + i * 2.7f, i % 2 == 0 ? 1.5f : 3.1f));
+                CreateEnemy(new Vector2(9, 1.45f), 1.8f);
+                CreateEnemy(new Vector2(23, 1.45f), 1.8f);
+                CreateEnemy(new Vector2(37, 1.45f), 1.8f);
+                CreateCheckpoint(new Vector2(30, 3.45f));
+                CreateGoal(new Vector2(49, -.25f));
+            }
             CreatePlayer();
-            for (int i = 0; i < 5; i++) CreateCoin(new Vector2(4 + i * 2, -.65f));
-            for (int i = 0; i < 3; i++) CreateCoin(new Vector2(10 + i * 2, 1.15f));
-            for (int i = 0; i < 3; i++) CreateCoin(new Vector2(26 + i * 1.6f, 1.15f));
-            CreateEnemy(new Vector2(3, -1.25f), 2.0f);
-            CreateEnemy(new Vector2(28, .95f), 2.5f);
-            CreateCheckpoint(new Vector2(19, 3.25f));
-            CreateGoal(new Vector2(40, -.25f));
         }
 
         private void CreatePlayer()
@@ -210,8 +245,15 @@ namespace TataGame.Games.Adventure
                 PlayerPrefs.SetInt("TataGame.Adventure.BestCoins", best);
                 PlayerPrefs.Save();
             }
-            hud.text = "LEVEL COMPLETE!   COINS: " + coins + "   BEST: " + best + "     TAP RESTART";
-            CreateRestartButton(hud.GetComponentInParent<Canvas>().transform);
+            int unlocked = PlayerPrefs.GetInt("TataGame.Adventure.UnlockedLevel", 1);
+            if (currentLevel < 3 && currentLevel + 1 > unlocked)
+            {
+                PlayerPrefs.SetInt("TataGame.Adventure.UnlockedLevel", currentLevel + 1);
+            }
+            PlayerPrefs.Save();
+            bool hasNext = currentLevel < 3;
+            hud.text = "LEVEL " + currentLevel + " COMPLETE!   COINS: " + coins + "   BEST: " + best;
+            CreateRestartButton(hud.GetComponentInParent<Canvas>().transform, hasNext ? "NEXT LEVEL" : "ALL LEVELS COMPLETE", hasNext);
         }
 
         private void BuildHud()
@@ -222,7 +264,7 @@ namespace TataGame.Games.Adventure
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920,1080);
-            hud = MakeText(canvasObject.transform, "COINS  0     LIVES  3     SUPER PIXEL ADVENTURE", 28, TextAnchor.UpperLeft);
+            hud = MakeText(canvasObject.transform, "LEVEL " + currentLevel + "     COINS  0     LIVES  3     SUPER PIXEL ADVENTURE", 28, TextAnchor.UpperLeft);
             hud.rectTransform.anchorMin = new Vector2(0,1);
             hud.rectTransform.anchorMax = new Vector2(1,1);
             hud.rectTransform.pivot = new Vector2(.5f,1);
@@ -233,16 +275,29 @@ namespace TataGame.Games.Adventure
             CreateTouchButton(canvasObject.transform,"JUMP",new Vector2(-130,90),new Vector2(180,100),2);
         }
 
-        private void CreateRestartButton(Transform parent)
+        private void CreateRestartButton(Transform parent, string buttonLabel = "PLAY AGAIN", bool nextLevel = false)
         {
             var go = new GameObject("RestartButton", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             var rect = go.GetComponent<RectTransform>();
             rect.anchorMin = new Vector2(.5f,.5f); rect.anchorMax = new Vector2(.5f,.5f); rect.sizeDelta = new Vector2(340,100);
             go.GetComponent<Image>().color = new Color(.05f,.12f,.22f,.95f);
-            var label = MakeText(go.transform,"PLAY AGAIN",30,TextAnchor.MiddleCenter);
+            var label = MakeText(go.transform,buttonLabel,30,TextAnchor.MiddleCenter);
             label.rectTransform.anchorMin=Vector2.zero; label.rectTransform.anchorMax=Vector2.one; label.rectTransform.offsetMin=Vector2.zero; label.rectTransform.offsetMax=Vector2.zero;
-            go.GetComponent<Button>().onClick.AddListener(()=>SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+            go.GetComponent<Button>().onClick.AddListener(() =>
+            {
+                if (nextLevel)
+                {
+                    PlayerPrefs.SetInt("TataGame.Adventure.CurrentLevel", currentLevel + 1);
+                    PlayerPrefs.Save();
+                }
+                else if (finished && lives <= 0)
+                {
+                    PlayerPrefs.SetInt("TataGame.Adventure.CurrentLevel", currentLevel);
+                    PlayerPrefs.Save();
+                }
+                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+            });
         }
 
         private void CreateTouchButton(Transform parent,string label,Vector2 position,Vector2 size,int action)
@@ -282,7 +337,7 @@ namespace TataGame.Games.Adventure
             return text;
         }
 
-        private void UpdateHud(){ if(hud!=null) hud.text="COINS  "+coins+"     LIVES  "+lives+"     "+(checkpointReached ? "CHECKPOINT SAVED" : "SUPER PIXEL ADVENTURE"); }
+        private void UpdateHud(){ if(hud!=null) hud.text="LEVEL "+currentLevel+"     COINS  "+coins+"     LIVES  "+lives+"     "+(checkpointReached ? "CHECKPOINT SAVED" : "SUPER PIXEL ADVENTURE"); }
         private void UpdateCamera(){ if(gameCamera!=null && player!=null){var target=new Vector3(player.position.x+3,2,-10);gameCamera.transform.position=Vector3.Lerp(gameCamera.transform.position,target,Time.deltaTime*4f);} }
         private void ResetPlayer(){player.position=checkpointPosition;playerBody.velocity=Vector2.zero;grounded=false;horizontal=0;touchAxis=0;}
 
