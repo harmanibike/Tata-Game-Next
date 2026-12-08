@@ -28,7 +28,7 @@ Tata Game is a single-APK Android game hub. The launcher and included games are 
 Use a Unity 6 LTS editor with Android Build Support, Android SDK & NDK tools, and OpenJDK installed. Open this folder as a Unity project. The Android package ID is `com.harmanibike.tatagame`.
 
 ## Build status
-This branch is the clean Unity foundation. A distributable APK is not available yet. Automated Android builds require a configured Unity license/activation secret in GitHub Actions; do not add license credentials to the repository.
+This branch contains the Unity foundation, runtime launcher prototype, local save system, and the first 2D platformer prototype. Unity scene assets are generated from the Editor menu and have not yet been tested in a Unity editor session. A distributable APK is not available yet. Automated Android builds require a configured Unity license/activation secret in GitHub Actions; do not add license credentials to the repository.
 
 ## Repository strategy
 The existing `main` branch is preserved as a backup. Development starts on `unity-rebuild`; merge it into `main` only after the Unity foundation and first playable game are verified.
