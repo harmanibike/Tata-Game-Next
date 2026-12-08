@@ -16,3 +16,10 @@ This is an early prototype. Character art/animation, enemy AI, sound, multiple l
 - Koin tetap dihitung pada HUD bersama jumlah nyawa.
 
 Catatan: ini masih prototipe kode runtime. Wajib dibuka dan diuji di Unity Editor untuk memeriksa kompilasi, tabrakan, kontrol sentuh, dan perilaku level sebelum membuat APK rilis.
+
+## Progression dan penyimpanan
+
+- Checkpoint berada di bagian tengah level; setelah disentuh, titik respawn berpindah ke checkpoint.
+- Jatuh dari platform atau terkena musuh akan mengembalikan pemain ke titik respawn aktif.
+- Skor koin terbaik disimpan secara lokal menggunakan PlayerPrefs dan tetap tersedia setelah aplikasi ditutup.
+- Tombol lompat memakai input keyboard tanpa ketergantungan pada mapping tombol "Jump" lama.
