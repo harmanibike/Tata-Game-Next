@@ -75,3 +75,8 @@ Arah visual saat ini adalah 2D ilustratif yang lebih berdimensi, bukan fotoreali
 - Sprite vegetasi dan musuh dibuat sekali lalu digunakan ulang agar mengurangi pembuatan tekstur berulang.
 
 Catatan: gaya visual masih berupa ilustrasi 2D prosedural. Untuk kualitas mendekati game komersial, tahap berikutnya perlu mengganti sprite pemain, musuh, dan latar dengan aset ilustrasi final yang konsisten, lalu menguji hasilnya di Unity Editor dan Android.
+
+
+## Peningkatan karakter utama
+
+Karakter utama kini menggunakan sprite ilustrasi prosedural beresolusi 48×64 dengan siluet membulat, outline, gradasi pakaian, detail wajah, rambut, sepatu, dan anggota tubuh berlapis. Empat pose tetap disediakan untuk idle, dua variasi lari, dan melompat. Sprite menggunakan filter bilinear agar tampil lebih halus saat diperbesar.
